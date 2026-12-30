@@ -17,6 +17,15 @@ class _ProcessRequest {
   final int maskWidth;
   final int maskHeight;
 
+  // Manual Pro Studio Adjustments
+  final double exposure;
+  final double contrast;
+  final double saturation;
+  final double warmth;
+  final double sharpen;
+  final int rotationAngle;
+  final String cropRatio;
+
   _ProcessRequest({
     required this.bytes,
     required this.toolType,
@@ -26,6 +35,13 @@ class _ProcessRequest {
     this.mlMask,
     this.maskWidth = 0,
     this.maskHeight = 0,
+    this.exposure = 0.0,
+    this.contrast = 0.0,
+    this.saturation = 0.0,
+    this.warmth = 0.0,
+    this.sharpen = 0.0,
+    this.rotationAngle = 0,
+    this.cropRatio = 'Original',
   });
 }
 
@@ -36,6 +52,13 @@ class ImageProcessorService {
     double intensity = 0.75,
     required bool isProUser,
     int bgColorValue = 0x00000000,
+    double exposure = 0.0,
+    double contrast = 0.0,
+    double saturation = 0.0,
+    double warmth = 0.0,
+    double sharpen = 0.0,
+    int rotationAngle = 0,
+    String cropRatio = 'Original',
   }) async {
     final bytes = await inputFile.readAsBytes();
     List<double>? mlMask;
@@ -73,6 +96,13 @@ class ImageProcessorService {
         mlMask: mlMask,
         maskWidth: maskWidth,
         maskHeight: maskHeight,
+        exposure: exposure,
+        contrast: contrast,
+        saturation: saturation,
+        warmth: warmth,
+        sharpen: sharpen,
+        rotationAngle: rotationAngle,
+        cropRatio: cropRatio,
       ),
     );
 
@@ -88,8 +118,9 @@ class ImageProcessorService {
     if (decoded == null) {
       return req.bytes;
     }
+    decoded = img.bakeOrientation(decoded);
 
-    // 1. Background Removal via Neural Mask
+    // 1. Background Removal
     if (req.toolType == AiToolType.bgRemove &&
         req.mlMask != null &&
         req.maskWidth > 0 &&
@@ -102,23 +133,19 @@ class ImageProcessorService {
         req.intensity,
         req.bgColorValue,
       );
-
       if (cutResult.width > 1800 || cutResult.height > 1800) {
         cutResult = cutResult.width >= cutResult.height
             ? img.copyResize(cutResult, width: 1800, interpolation: img.Interpolation.cubic)
             : img.copyResize(cutResult, height: 1800, interpolation: img.Interpolation.cubic);
       }
-
-      if (req.applyWatermark) {
-        _drawFreeWatermark(cutResult);
-      }
+      if (req.applyWatermark) _drawFreeWatermark(cutResult);
       return Uint8List.fromList(img.encodePng(cutResult));
     }
 
-    // 2. Official Passport Photo Maker (3.5cm x 4.5cm ratio with Studio Blue Backdrop & White Frame)
+    // 2. Passport Photo Maker
     if (req.toolType == AiToolType.passportPhoto) {
       img.Image baseCut = decoded;
-      const int passportBg = 0xFF1D4ED8; // Classic Studio Passport Blue
+      const int passportBg = 0xFF1D4ED8;
       if (req.mlMask != null && req.maskWidth > 0 && req.maskHeight > 0) {
         baseCut = _applyMlKitMask(
           decoded,
@@ -130,9 +157,7 @@ class ImageProcessorService {
         );
       }
       final passportOut = _formatPassportCard(baseCut);
-      if (req.applyWatermark) {
-        _drawFreeWatermark(passportOut);
-      }
+      if (req.applyWatermark) _drawFreeWatermark(passportOut);
       return Uint8List.fromList(img.encodePng(passportOut));
     }
 
@@ -145,6 +170,7 @@ class ImageProcessorService {
     img.Image result = img.Image.from(decoded);
     final double factor = req.intensity;
 
+    // Apply Selected AI Mode
     switch (req.toolType) {
       case AiToolType.enhance:
       case AiToolType.improveClarity:
@@ -223,7 +249,6 @@ class ImageProcessorService {
           saturation: 1.0 + (0.20 * factor),
           brightness: 1.0 + (0.04 * factor),
         );
-        result = img.vignette(result, start: 0.60, end: 0.96, amount: 0.28 * factor);
         break;
 
       case AiToolType.aiArt:
@@ -234,6 +259,37 @@ class ImageProcessorService {
         break;
     }
 
+    // Apply Manual Pro Studio Adjustments (Exposure, Contrast, Saturation, Warmth, Sharpen)
+    if (req.exposure != 0.0 || req.contrast != 0.0 || req.saturation != 0.0) {
+      result = img.adjustColor(
+        result,
+        brightness: (1.0 + req.exposure * 0.45).clamp(0.4, 1.8),
+        contrast: (1.0 + req.contrast * 0.55).clamp(0.4, 1.8),
+        saturation: (1.0 + req.saturation * 0.75).clamp(0.0, 2.0),
+      );
+    }
+
+    if (req.warmth != 0.0) {
+      result = img.colorOffset(
+        result,
+        red: (req.warmth * 35).round(),
+        green: (req.warmth * 8).round(),
+        blue: (-req.warmth * 35).round(),
+      );
+    }
+
+    if (req.sharpen > 0.05) {
+      result = _applyUnsharpMask(result, amount: req.sharpen * 1.1, radius: 2);
+    }
+
+    // Apply Rotation
+    if (req.rotationAngle != 0) {
+      result = img.copyRotate(result, angle: req.rotationAngle);
+    }
+
+    // Apply Aspect Ratio Crop
+    result = _applyAspectCrop(result, req.cropRatio);
+
     if (req.applyWatermark) {
       _drawFreeWatermark(result);
     }
@@ -241,19 +297,44 @@ class ImageProcessorService {
     return Uint8List.fromList(img.encodePng(result));
   }
 
+  static img.Image _applyAspectCrop(img.Image src, String ratio) {
+    if (ratio == 'Original') return src;
+    final w = src.width;
+    final h = src.height;
+    double targetRatio = w / h;
+
+    if (ratio == '1:1') {
+      targetRatio = 1.0;
+    } else if (ratio == '4:5') {
+      targetRatio = 4.0 / 5.0;
+    } else if (ratio == '16:9') {
+      targetRatio = 16.0 / 9.0;
+    } else if (ratio == '9:16') {
+      targetRatio = 9.0 / 16.0;
+    }
+
+    int cropW = w;
+    int cropH = h;
+    if ((w / h) > targetRatio) {
+      cropW = (h * targetRatio).round();
+    } else {
+      cropH = (w / targetRatio).round();
+    }
+
+    final x = ((w - cropW) ~/ 2).clamp(0, w - 1);
+    final y = ((h - cropH) ~/ 2).clamp(0, h - 1);
+    return img.copyCrop(src, x: x, y: y, width: cropW, height: cropH);
+  }
+
   static img.Image _formatPassportCard(img.Image src) {
     const int targetW = 700;
     const int targetH = 900;
     const int border = 24;
-
     final canvas = img.Image(width: targetW, height: targetH);
     img.fill(canvas, color: img.ColorRgb8(255, 255, 255));
-
     final innerW = targetW - (border * 2);
     final innerH = targetH - (border * 2);
-    final resized = img.copyResizeCropSquare(src, size: innerW);
     final fitted = img.copyResize(src, width: innerW, height: innerH, interpolation: img.Interpolation.cubic);
-
     img.compositeImage(canvas, fitted, dstX: border, dstY: border);
     return canvas;
   }
@@ -265,12 +346,10 @@ class ImageProcessorService {
       radius: (18 * factor).round().clamp(8, 24),
     );
     final darkenedBg = img.adjustColor(blurredBg, brightness: 0.72);
-
     final bool isLandscape = src.width >= src.height;
     final fg = isLandscape
         ? img.copyResize(src, width: size, interpolation: img.Interpolation.cubic)
         : img.copyResize(src, height: size, interpolation: img.Interpolation.cubic);
-
     final dstX = (size - fg.width) ~/ 2;
     final dstY = (size - fg.height) ~/ 2;
     img.compositeImage(darkenedBg, fg, dstX: dstX, dstY: dstY);
@@ -281,7 +360,6 @@ class ImageProcessorService {
     final gray = img.grayscale(img.Image.from(src));
     final edges = img.sobel(img.Image.from(gray));
     final out = img.Image(width: src.width, height: src.height);
-
     for (int y = 0; y < out.height; y++) {
       for (int x = 0; x < out.width; x++) {
         final g = gray.getPixel(x, y).r;
@@ -297,12 +375,10 @@ class ImageProcessorService {
   static img.Image _applyUnsharpMask(img.Image src, {required double amount, required int radius}) {
     final blurred = img.gaussianBlur(src, radius: radius);
     final out = img.Image.from(src);
-
     for (int y = 0; y < out.height; y++) {
       for (int x = 0; x < out.width; x++) {
         final orig = src.getPixel(x, y);
         final blur = blurred.getPixel(x, y);
-
         final r = (orig.r + amount * (orig.r - blur.r)).round().clamp(0, 255);
         final g = (orig.g + amount * (orig.g - blur.g)).round().clamp(0, 255);
         final b = (orig.b + amount * (orig.b - blur.b)).round().clamp(0, 255);
@@ -318,11 +394,9 @@ class ImageProcessorService {
       for (int x = 0; x < out.width; x++) {
         final p1 = base.getPixel(x, y);
         final p2 = smooth.getPixel(x, y);
-
         final bool isSkinTone = p1.r > 85 && p1.g > 45 && p1.b > 25 && (p1.r > p1.g) && (p1.g > p1.b);
         final double alpha = isSkinTone ? strength : (strength * 0.25);
         final double inv = 1.0 - alpha;
-
         final r = (p1.r * inv + p2.r * alpha).round().clamp(0, 255);
         final g = (p1.g * inv + p2.g * alpha).round().clamp(0, 255);
         final b = (p1.b * inv + p2.b * alpha).round().clamp(0, 255);
@@ -349,7 +423,6 @@ class ImageProcessorService {
     final avgG = sumG / count;
     final avgB = sumB / count;
     final avgGray = (avgR + avgG + avgB) / 3.0;
-
     final scaleR = 1.0 + (((avgGray / (avgR + 1)) - 1.0) * strength).clamp(-0.25, 0.25);
     final scaleG = 1.0 + (((avgGray / (avgG + 1)) - 1.0) * strength).clamp(-0.25, 0.25);
     final scaleB = 1.0 + (((avgGray / (avgB + 1)) - 1.0) * strength).clamp(-0.25, 0.25);
@@ -408,7 +481,6 @@ class ImageProcessorService {
     final h = src.height;
     final out = img.Image(width: w, height: h, numChannels: 4);
     final double threshold = (0.30 + (sensitivity * 0.45)).clamp(0.25, 0.85);
-
     final int customA = (bgColorValue >> 24) & 0xFF;
     final int customR = (bgColorValue >> 16) & 0xFF;
     final int customG = (bgColorValue >> 8) & 0xFF;
@@ -425,9 +497,7 @@ class ImageProcessorService {
         if (confidence >= threshold) {
           out.setPixelRgba(x, y, p.r.toInt(), p.g.toInt(), p.b.toInt(), 255);
         } else if (confidence >= threshold - 0.12 && customA == 0) {
-          final edgeAlpha = (((confidence - (threshold - 0.12)) / 0.12) * 255)
-              .round()
-              .clamp(0, 255);
+          final edgeAlpha = (((confidence - (threshold - 0.12)) / 0.12) * 255).round().clamp(0, 255);
           out.setPixelRgba(x, y, p.r.toInt(), p.g.toInt(), p.b.toInt(), edgeAlpha);
         } else {
           if (customA == 0) {
