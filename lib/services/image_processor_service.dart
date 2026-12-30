@@ -42,7 +42,6 @@ class ImageProcessorService {
     int maskWidth = 0;
     int maskHeight = 0;
 
-    // Run Google ML Kit Native Neural Network for Background Removal
     if (toolType == AiToolType.bgRemove) {
       try {
         final segmenter = SelfieSegmenter(
@@ -90,7 +89,7 @@ class ImageProcessorService {
       return req.bytes;
     }
 
-    // Apply ML Kit AI Cutout BEFORE resizing so mask coordinates match 100%
+    // 1. Background Removal via Neural Mask
     if (req.toolType == AiToolType.bgRemove &&
         req.mlMask != null &&
         req.maskWidth > 0 &&
@@ -104,10 +103,10 @@ class ImageProcessorService {
         req.bgColorValue,
       );
 
-      if (cutResult.width > 1600 || cutResult.height > 1600) {
+      if (cutResult.width > 1800 || cutResult.height > 1800) {
         cutResult = cutResult.width >= cutResult.height
-            ? img.copyResize(cutResult, width: 1600, interpolation: img.Interpolation.cubic)
-            : img.copyResize(cutResult, height: 1600, interpolation: img.Interpolation.cubic);
+            ? img.copyResize(cutResult, width: 1800, interpolation: img.Interpolation.cubic)
+            : img.copyResize(cutResult, height: 1800, interpolation: img.Interpolation.cubic);
       }
 
       if (req.applyWatermark) {
@@ -116,10 +115,11 @@ class ImageProcessorService {
       return Uint8List.fromList(img.encodePng(cutResult));
     }
 
-    if (decoded.width > 1600 || decoded.height > 1600) {
+    // Preserve crisp 1800px HD studio resolution
+    if (decoded.width > 1800 || decoded.height > 1800) {
       decoded = decoded.width >= decoded.height
-          ? img.copyResize(decoded, width: 1600, interpolation: img.Interpolation.cubic)
-          : img.copyResize(decoded, height: 1600, interpolation: img.Interpolation.cubic);
+          ? img.copyResize(decoded, width: 1800, interpolation: img.Interpolation.cubic)
+          : img.copyResize(decoded, height: 1800, interpolation: img.Interpolation.cubic);
     }
 
     img.Image result = img.Image.from(decoded);
@@ -128,32 +128,28 @@ class ImageProcessorService {
     switch (req.toolType) {
       case AiToolType.enhance:
       case AiToolType.improveClarity:
+        // Studio Unsharp Masking for 4K eye/hair crispness without grain
+        result = _applyUnsharpMask(result, amount: 0.85 * factor, radius: 2);
         result = img.adjustColor(
           result,
-          contrast: 1.0 + (0.22 * factor),
-          saturation: 1.0 + (0.15 * factor),
+          contrast: 1.0 + (0.18 * factor),
+          saturation: 1.0 + (0.14 * factor),
           brightness: 1.0 + (0.04 * factor),
-        );
-        result = img.convolution(
-          result,
-          filter: [
-            0, -1 * factor, 0,
-            -1 * factor, 1 + (4 * factor), -1 * factor,
-            0, -1 * factor, 0,
-          ],
-          div: 1,
+          gamma: 0.96,
         );
         break;
 
       case AiToolType.beautify:
       case AiToolType.aiRetouch:
-        final smoothed = img.gaussianBlur(result, radius: (2 * factor).ceil().clamp(1, 3));
-        result = _blendImages(result, smoothed, 0.45 * factor);
+        // Skin-aware soft porcelain smoothing + detail preservation
+        final smoothed = img.gaussianBlur(result, radius: (3 * factor).ceil().clamp(1, 4));
+        result = _skinAwareBlend(result, smoothed, 0.55 * factor);
+        result = _applyUnsharpMask(result, amount: 0.35 * factor, radius: 1);
         result = img.adjustColor(
           result,
-          brightness: 1.0 + (0.07 * factor),
-          saturation: 1.0 + (0.10 * factor),
-          gamma: 0.95,
+          brightness: 1.0 + (0.08 * factor),
+          saturation: 1.0 + (0.09 * factor),
+          gamma: 0.93,
         );
         break;
 
@@ -162,75 +158,57 @@ class ImageProcessorService {
         break;
 
       case AiToolType.aiRestore:
+        // Denoise + Auto-Levels + Edge Recovery for old/faded photos
         result = img.gaussianBlur(result, radius: 1);
+        result = _autoWhiteBalance(result, 0.65 * factor);
+        result = _applyUnsharpMask(result, amount: 0.75 * factor, radius: 2);
         result = img.adjustColor(
           result,
-          contrast: 1.0 + (0.28 * factor),
-          saturation: 1.0 + (0.20 * factor),
-          brightness: 1.03,
-        );
-        result = img.convolution(
-          result,
-          filter: [
-            0, -0.6 * factor, 0,
-            -0.6 * factor, 1 + (2.4 * factor), -0.6 * factor,
-            0, -0.6 * factor, 0,
-          ],
-          div: 1,
+          contrast: 1.0 + (0.24 * factor),
+          saturation: 1.0 + (0.18 * factor),
         );
         break;
 
       case AiToolType.colorize:
+        // True-tone color restoration & warm vibrancy boost
+        result = _autoWhiteBalance(result, 0.5 * factor);
         result = img.adjustColor(
           result,
-          saturation: 1.0 + (0.65 * factor),
-          contrast: 1.0 + (0.18 * factor),
-          brightness: 1.04,
-        );
-        result = img.colorOffset(
-          result,
-          red: (12 * factor).round(),
-          green: (5 * factor).round(),
-          blue: (-6 * factor).round(),
-        );
-        break;
-
-      case AiToolType.descratch:
-        result = img.gaussianBlur(result, radius: (2 * factor).ceil().clamp(1, 3));
-        result = img.convolution(
-          result,
-          filter: [
-            0, -0.5, 0,
-            -0.5, 3.0, -0.5,
-            0, -0.5, 0,
-          ],
-          div: 1,
-        );
-        break;
-
-      case AiToolType.aiEditor:
-        result = img.adjustColor(
-          result,
-          contrast: 1.0 + (0.25 * factor),
-          saturation: 1.0 + (0.22 * factor),
-          brightness: 1.0 + (0.05 * factor),
-        );
-        result = img.vignette(result, start: 0.55, end: 0.95, amount: 0.35 * factor);
-        break;
-
-      case AiToolType.aiArt:
-        result = img.quantize(result, numberOfColors: (28 - (12 * factor)).round().clamp(10, 32));
-        result = img.adjustColor(
-          result,
-          saturation: 1.35,
-          contrast: 1.25,
+          saturation: 1.0 + (0.75 * factor),
+          contrast: 1.0 + (0.16 * factor),
+          brightness: 1.03,
         );
         result = img.colorOffset(
           result,
           red: (14 * factor).round(),
-          green: (-4 * factor).round(),
-          blue: (18 * factor).round(),
+          green: (6 * factor).round(),
+          blue: (-5 * factor).round(),
         );
+        break;
+
+      case AiToolType.descratch:
+        // Scratch & noise suppression followed by micro-sharpening
+        result = img.gaussianBlur(result, radius: (2 * factor).ceil().clamp(1, 3));
+        result = _applyUnsharpMask(result, amount: 0.65 * factor, radius: 2);
+        break;
+
+      case AiToolType.aiEditor:
+        // S-Curve DSLR Dynamic Range + Subtle Studio Vignette
+        result = _applySCurveContrast(result, 0.55 * factor);
+        result = img.adjustColor(
+          result,
+          saturation: 1.0 + (0.20 * factor),
+          brightness: 1.0 + (0.04 * factor),
+        );
+        result = img.vignette(result, start: 0.60, end: 0.96, amount: 0.28 * factor);
+        break;
+
+      case AiToolType.aiArt:
+        // Stylized Digital Painting & Neon Studio Grade
+        final smoothPaint = img.gaussianBlur(result, radius: 2);
+        result = img.quantize(smoothPaint, numberOfColors: (30 - (12 * factor)).round().clamp(12, 32));
+        result = _applyUnsharpMask(result, amount: 0.6 * factor, radius: 1);
+        result = img.adjustColor(result, saturation: 1.32, contrast: 1.22);
         break;
     }
 
@@ -239,6 +217,113 @@ class ImageProcessorService {
     }
 
     return Uint8List.fromList(img.encodePng(result));
+  }
+
+  // Professional Unsharp Masking (Sharpens edges cleanly without noise)
+  static img.Image _applyUnsharpMask(img.Image src, {required double amount, required int radius}) {
+    final blurred = img.gaussianBlur(src, radius: radius);
+    final out = img.Image.from(src);
+
+    for (int y = 0; y < out.height; y++) {
+      for (int x = 0; x < out.width; x++) {
+        final orig = src.getPixel(x, y);
+        final blur = blurred.getPixel(x, y);
+
+        final r = (orig.r + amount * (orig.r - blur.r)).round().clamp(0, 255);
+        final g = (orig.g + amount * (orig.g - blur.g)).round().clamp(0, 255);
+        final b = (orig.b + amount * (orig.b - blur.b)).round().clamp(0, 255);
+        out.setPixelRgba(x, y, r, g, b, orig.a.toInt());
+      }
+    }
+    return out;
+  }
+
+  // Skin-Aware Portrait Smoothing (Keeps eyes/hair sharp while smoothing skin)
+  static img.Image _skinAwareBlend(img.Image base, img.Image smooth, double strength) {
+    final out = img.Image.from(base);
+    for (int y = 0; y < out.height; y++) {
+      for (int x = 0; x < out.width; x++) {
+        final p1 = base.getPixel(x, y);
+        final p2 = smooth.getPixel(x, y);
+
+        // Detect warm skin tones
+        final bool isSkinTone = p1.r > 85 && p1.g > 45 && p1.b > 25 && (p1.r > p1.g) && (p1.g > p1.b);
+        final double alpha = isSkinTone ? strength : (strength * 0.25);
+        final double inv = 1.0 - alpha;
+
+        final r = (p1.r * inv + p2.r * alpha).round().clamp(0, 255);
+        final g = (p1.g * inv + p2.g * alpha).round().clamp(0, 255);
+        final b = (p1.b * inv + p2.b * alpha).round().clamp(0, 255);
+        out.setPixelRgba(x, y, r, g, b, p1.a.toInt());
+      }
+    }
+    return out;
+  }
+
+  // Automatic White Balance & Contrast Stretch
+  static img.Image _autoWhiteBalance(img.Image src, double strength) {
+    double sumR = 0, sumG = 0, sumB = 0;
+    int count = 0;
+    for (int y = 0; y < src.height; y += 4) {
+      for (int x = 0; x < src.width; x += 4) {
+        final p = src.getPixel(x, y);
+        sumR += p.r;
+        sumG += p.g;
+        sumB += p.b;
+        count++;
+      }
+    }
+    if (count == 0) return src;
+    final avgR = sumR / count;
+    final avgG = sumG / count;
+    final avgB = sumB / count;
+    final avgGray = (avgR + avgG + avgB) / 3.0;
+
+    final scaleR = 1.0 + (((avgGray / (avgR + 1)) - 1.0) * strength).clamp(-0.25, 0.25);
+    final scaleG = 1.0 + (((avgGray / (avgG + 1)) - 1.0) * strength).clamp(-0.25, 0.25);
+    final scaleB = 1.0 + (((avgGray / (avgB + 1)) - 1.0) * strength).clamp(-0.25, 0.25);
+
+    final out = img.Image.from(src);
+    for (int y = 0; y < out.height; y++) {
+      for (int x = 0; x < out.width; x++) {
+        final p = src.getPixel(x, y);
+        out.setPixelRgba(
+          x,
+          y,
+          (p.r * scaleR).round().clamp(0, 255),
+          (p.g * scaleG).round().clamp(0, 255),
+          (p.b * scaleB).round().clamp(0, 255),
+          p.a.toInt(),
+        );
+      }
+    }
+    return out;
+  }
+
+  // DSLR S-Curve Dynamic Contrast
+  static img.Image _applySCurveContrast(img.Image src, double strength) {
+    final out = img.Image.from(src);
+    for (int y = 0; y < out.height; y++) {
+      for (int x = 0; x < out.width; x++) {
+        final p = src.getPixel(x, y);
+        out.setPixelRgba(
+          x,
+          y,
+          _sCurveChannel(p.r.toInt(), strength),
+          _sCurveChannel(p.g.toInt(), strength),
+          _sCurveChannel(p.b.toInt(), strength),
+          p.a.toInt(),
+        );
+      }
+    }
+    return out;
+  }
+
+  static int _sCurveChannel(int val, double strength) {
+    final norm = val / 255.0;
+    final curved = norm * norm * (3.0 - 2.0 * norm);
+    final blended = norm * (1.0 - strength) + curved * strength;
+    return (blended * 255.0).round().clamp(0, 255);
   }
 
   static img.Image _applyMlKitMask(
@@ -252,8 +337,6 @@ class ImageProcessorService {
     final w = src.width;
     final h = src.height;
     final out = img.Image(width: w, height: h, numChannels: 4);
-
-    // Threshold controlled by user slider (default ~0.55)
     final double threshold = (0.30 + (sensitivity * 0.45)).clamp(0.25, 0.85);
 
     final int customA = (bgColorValue >> 24) & 0xFF;
@@ -270,38 +353,19 @@ class ImageProcessorService {
         final p = src.getPixel(x, y);
 
         if (confidence >= threshold) {
-          // Subject pixel (Keep crisp person)
           out.setPixelRgba(x, y, p.r.toInt(), p.g.toInt(), p.b.toInt(), 255);
         } else if (confidence >= threshold - 0.12 && customA == 0) {
-          // Smooth anti-aliased edge feathering for hair & shoulders
           final edgeAlpha = (((confidence - (threshold - 0.12)) / 0.12) * 255)
               .round()
               .clamp(0, 255);
           out.setPixelRgba(x, y, p.r.toInt(), p.g.toInt(), p.b.toInt(), edgeAlpha);
         } else {
-          // Background pixel
           if (customA == 0) {
             out.setPixelRgba(x, y, 0, 0, 0, 0);
           } else {
             out.setPixelRgba(x, y, customR, customG, customB, 255);
           }
         }
-      }
-    }
-    return out;
-  }
-
-  static img.Image _blendImages(img.Image base, img.Image top, double alpha) {
-    final out = img.Image.from(base);
-    final inv = 1.0 - alpha;
-    for (int y = 0; y < out.height; y++) {
-      for (int x = 0; x < out.width; x++) {
-        final p1 = base.getPixel(x, y);
-        final p2 = top.getPixel(x, y);
-        final r = (p1.r * inv + p2.r * alpha).round().clamp(0, 255);
-        final g = (p1.g * inv + p2.g * alpha).round().clamp(0, 255);
-        final b = (p1.b * inv + p2.b * alpha).round().clamp(0, 255);
-        out.setPixelRgba(x, y, r, g, b, p1.a.toInt());
       }
     }
     return out;
