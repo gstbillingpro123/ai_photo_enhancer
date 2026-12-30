@@ -11,6 +11,9 @@ enum AiToolType {
   descratch,
   aiEditor,
   aiArt,
+  passportPhoto,
+  socialResize,
+  pencilSketch,
 }
 
 class AiToolModel {
@@ -48,6 +51,29 @@ class AiToolModel {
           icon: Icons.hd_outlined,
           gradientColors: [Color(0xFF06B6D4), Color(0xFF3B82F6)],
           badgeText: 'HD',
+        ),
+        AiToolModel(
+          type: AiToolType.passportPhoto,
+          title: 'Passport Photo',
+          subtitle: 'Auto blue/white ID cutout',
+          icon: Icons.badge_rounded,
+          gradientColors: [Color(0xFF2563EB), Color(0xFF06B6D4)],
+          badgeText: 'PRO',
+        ),
+        AiToolModel(
+          type: AiToolType.socialResize,
+          title: 'Social Resize',
+          subtitle: 'Insta 1:1, Story & YT HD',
+          icon: Icons.aspect_ratio_rounded,
+          gradientColors: [Color(0xFFEC4899), Color(0xFFF59E0B)],
+          badgeText: 'NEW',
+        ),
+        AiToolModel(
+          type: AiToolType.pencilSketch,
+          title: 'Pencil Sketch',
+          subtitle: 'Hand-drawn studio art',
+          icon: Icons.draw_rounded,
+          gradientColors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
         ),
         AiToolModel(
           type: AiToolType.aiRestore,
