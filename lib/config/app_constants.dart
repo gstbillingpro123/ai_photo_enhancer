@@ -3,8 +3,8 @@ class AppConstants {
   static const String appShortName = 'AI Enhancer Pro';
   static const String appTagline = 'Studio-Grade AI Restoration & Cutouts';
 
-  // Google Sign-In Client ID (Replace with your Google Cloud Web Client ID later)
-  static const String googleWebClientId = 'YOUR_GOOGLE_WEB_CLIENT_googleusercontent.com';
+  // Google Sign-In Client ID
+  static const String googleWebClientId = '286958541306-05cik2r94b2c0e9f5o2eqd9b4g8sllh5.apps.googleusercontent.com';
 
   // Razorpay Pricing & Defaults
   static const String defaultRazorpayKey = 'rzp_test_1DP5mmOlF5G5ag';
