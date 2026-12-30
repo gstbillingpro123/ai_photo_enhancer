@@ -22,6 +22,7 @@ class _StylePreset {
   final String? videoMotionType;
   final List<Color> gradient;
   final IconData icon;
+  final bool isPolaroidFrame;
 
   const _StylePreset({
     required this.title,
@@ -30,6 +31,17 @@ class _StylePreset {
     this.videoMotionType,
     required this.gradient,
     required this.icon,
+    this.isPolaroidFrame = false,
+  });
+}
+
+class _CategoryGroup {
+  final String heading;
+  final List<_StylePreset> items;
+
+  const _CategoryGroup({
+    required this.heading,
+    required this.items,
   });
 }
 
@@ -42,99 +54,261 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final ImagePicker _picker = ImagePicker();
+  final ScrollController _scrollController = ScrollController();
+  bool _showScrollTop = false;
 
-  final List<_StylePreset> _magicVideoPresets = const [
-    _StylePreset(
-      title: '3D Zoom Reel',
-      badge: 'HOT',
-      videoMotionType: '3D Cinematic Zoom',
-      gradient: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
-      icon: Icons.movie_creation_rounded,
-    ),
-    _StylePreset(
-      title: 'Neon Pulse',
-      badge: 'AI',
-      videoMotionType: 'Neon Glow Motion',
-      gradient: [Color(0xFF06B6D4), Color(0xFF3B82F6)],
-      icon: Icons.auto_awesome_motion,
-    ),
-    _StylePreset(
-      title: 'Golden Wave',
-      badge: 'NEW',
-      videoMotionType: 'Royal Parallax Wave',
-      gradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
-      icon: Icons.slow_motion_video_rounded,
-    ),
-    _StylePreset(
-      title: 'Portrait Live',
-      badge: 'HD',
-      videoMotionType: 'Smooth Studio Pan',
-      gradient: [Color(0xFF10B981), Color(0xFF059669)],
-      icon: Icons.video_camera_front_rounded,
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(() {
+      if (_scrollController.offset > 350 && !_showScrollTop) {
+        setState(() => _showScrollTop = true);
+      } else if (_scrollController.offset <= 350 && _showScrollTop) {
+        setState(() => _showScrollTop = false);
+      }
+    });
+  }
 
-  final List<_StylePreset> _popularPresets = const [
-    _StylePreset(
-      title: 'Passport ID Pro',
-      badge: 'HOT',
-      tool: AiToolType.passportPhoto,
-      gradient: [Color(0xFF2563EB), Color(0xFF06B6D4)],
-      icon: Icons.badge_rounded,
-    ),
-    _StylePreset(
-      title: '3D Cartoon AI',
-      badge: 'PRO',
-      tool: AiToolType.aiArt,
-      gradient: [Color(0xFFEC4899), Color(0xFF8B5CF6)],
-      icon: Icons.face_retouching_natural,
-    ),
-    _StylePreset(
-      title: 'Pencil Sketch',
-      badge: 'NEW',
-      tool: AiToolType.pencilSketch,
-      gradient: [Color(0xFF475569), Color(0xFF1E293B)],
-      icon: Icons.draw_rounded,
-    ),
-    _StylePreset(
-      title: 'Insta 1:1 Fit',
-      badge: 'HD',
-      tool: AiToolType.socialResize,
-      gradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
-      icon: Icons.aspect_ratio_rounded,
-    ),
-  ];
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
-  final List<_StylePreset> _trendingPresets = const [
-    _StylePreset(
-      title: 'Classic B&W Studio',
-      badge: 'TREND',
-      tool: AiToolType.aiEditor,
-      gradient: [Color(0xFF334155), Color(0xFF0F172A)],
-      icon: Icons.portrait_rounded,
-    ),
-    _StylePreset(
-      title: 'Old Photo Color',
-      badge: 'TOP',
-      tool: AiToolType.colorize,
-      gradient: [Color(0xFF10B981), Color(0xFF06B6D4)],
-      icon: Icons.palette_rounded,
-    ),
-    _StylePreset(
-      title: '4K Super Clarity',
-      badge: '4K',
-      tool: AiToolType.improveClarity,
-      gradient: [Color(0xFFD97706), Color(0xFF92400E)],
-      icon: Icons.hd_rounded,
-    ),
-    _StylePreset(
-      title: 'Cutout Backdrop',
-      badge: 'PNG',
-      tool: AiToolType.bgRemove,
-      gradient: [Color(0xFF0284C7), Color(0xFF1D4ED8)],
-      icon: Icons.layers_clear_rounded,
-    ),
-  ];
+  List<_CategoryGroup> get _allCategories => const [
+        _CategoryGroup(
+          heading: 'Magic Videos 🎬',
+          items: [
+            _StylePreset(
+              title: '3D Zoom Star',
+              badge: 'HOT',
+              videoMotionType: '3D Cinematic Zoom',
+              gradient: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
+              icon: Icons.movie_creation_rounded,
+            ),
+            _StylePreset(
+              title: 'Neon Storm',
+              badge: 'AI',
+              videoMotionType: 'Neon Glow Motion',
+              gradient: [Color(0xFF06B6D4), Color(0xFF3B82F6)],
+              icon: Icons.auto_awesome_motion,
+            ),
+            _StylePreset(
+              title: 'Royal Swing',
+              badge: 'NEW',
+              videoMotionType: 'Royal Parallax Wave',
+              gradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
+              icon: Icons.slow_motion_video_rounded,
+            ),
+            _StylePreset(
+              title: 'Portrait Live',
+              badge: 'HD',
+              videoMotionType: 'Smooth Studio Pan',
+              gradient: [Color(0xFF10B981), Color(0xFF059669)],
+              icon: Icons.video_camera_front_rounded,
+            ),
+          ],
+        ),
+        _CategoryGroup(
+          heading: 'Popular 🔥',
+          items: [
+            _StylePreset(
+              title: 'Passport ID Pro',
+              badge: 'HOT',
+              tool: AiToolType.passportPhoto,
+              gradient: [Color(0xFF2563EB), Color(0xFF06B6D4)],
+              icon: Icons.badge_rounded,
+            ),
+            _StylePreset(
+              title: '3D Cartoon AI',
+              badge: 'PRO',
+              tool: AiToolType.aiArt,
+              gradient: [Color(0xFFEC4899), Color(0xFF8B5CF6)],
+              icon: Icons.face_retouching_natural,
+            ),
+            _StylePreset(
+              title: 'Pencil Sketch',
+              badge: 'NEW',
+              tool: AiToolType.pencilSketch,
+              gradient: [Color(0xFF475569), Color(0xFF1E293B)],
+              icon: Icons.draw_rounded,
+            ),
+            _StylePreset(
+              title: 'Insta 1:1 Fit',
+              badge: 'HD',
+              tool: AiToolType.socialResize,
+              gradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
+              icon: Icons.aspect_ratio_rounded,
+            ),
+          ],
+        ),
+        _CategoryGroup(
+          heading: 'AI Aesthetics 🌈',
+          items: [
+            _StylePreset(
+              title: '90s Anime',
+              badge: 'RETRO',
+              tool: AiToolType.aiArt,
+              gradient: [Color(0xFFF43F5E), Color(0xFFFB923C)],
+              icon: Icons.auto_awesome,
+            ),
+            _StylePreset(
+              title: 'Clay 3D Art',
+              badge: 'HOT',
+              tool: AiToolType.beautify,
+              gradient: [Color(0xFFD97706), Color(0xFF78350F)],
+              icon: Icons.emoji_emotions_rounded,
+            ),
+            _StylePreset(
+              title: 'Glam Doll',
+              badge: 'PINK',
+              tool: AiToolType.aiRetouch,
+              gradient: [Color(0xFFEC4899), Color(0xFFF472B6)],
+              icon: Icons.favorite_rounded,
+            ),
+          ],
+        ),
+        _CategoryGroup(
+          heading: 'Artistic 🎨',
+          items: [
+            _StylePreset(
+              title: 'Kimono Art',
+              badge: 'ART',
+              tool: AiToolType.aiArt,
+              gradient: [Color(0xFFB45309), Color(0xFF7C2D12)],
+              icon: Icons.palette_rounded,
+            ),
+            _StylePreset(
+              title: 'Beach Glow',
+              badge: 'SUN',
+              tool: AiToolType.colorize,
+              gradient: [Color(0xFF0284C7), Color(0xFFF59E0B)],
+              icon: Icons.wb_sunny_rounded,
+            ),
+            _StylePreset(
+              title: 'Spectre Ink',
+              badge: 'DARK',
+              tool: AiToolType.pencilSketch,
+              gradient: [Color(0xFF312E81), Color(0xFF1E1B4B)],
+              icon: Icons.brush_rounded,
+            ),
+          ],
+        ),
+        _CategoryGroup(
+          heading: 'Winter Vibe & New Year 🎉',
+          items: [
+            _StylePreset(
+              title: 'Winter Snow',
+              badge: '❄️',
+              tool: AiToolType.improveClarity,
+              gradient: [Color(0xFF1E3A8A), Color(0xFF38BDF8)],
+              icon: Icons.ac_unit_rounded,
+            ),
+            _StylePreset(
+              title: 'New Year Gold',
+              badge: '2027',
+              tool: AiToolType.aiEditor,
+              gradient: [Color(0xFFD97706), Color(0xFF111827)],
+              icon: Icons.celebration_rounded,
+            ),
+            _StylePreset(
+              title: 'Adventure Hero',
+              badge: 'EPIC',
+              tool: AiToolType.enhance,
+              gradient: [Color(0xFF7C3AED), Color(0xFF3B82F6)],
+              icon: Icons.explore_rounded,
+            ),
+          ],
+        ),
+        _CategoryGroup(
+          heading: 'Polaroid Style 📸',
+          items: [
+            _StylePreset(
+              title: 'Memory Frame',
+              badge: 'SNAP',
+              tool: AiToolType.aiRestore,
+              gradient: [Color(0xFF991B1B), Color(0xFFB45309)],
+              icon: Icons.camera_alt_rounded,
+              isPolaroidFrame: true,
+            ),
+            _StylePreset(
+              title: 'Couple Story',
+              badge: 'LOVE',
+              tool: AiToolType.beautify,
+              gradient: [Color(0xFF831843), Color(0xFF4C1D95)],
+              icon: Icons.favorite_border_rounded,
+              isPolaroidFrame: true,
+            ),
+            _StylePreset(
+              title: 'Birthday Wish',
+              badge: '🎂',
+              tool: AiToolType.colorize,
+              gradient: [Color(0xFF047857), Color(0xFF065F46)],
+              icon: Icons.cake_rounded,
+              isPolaroidFrame: true,
+            ),
+          ],
+        ),
+        _CategoryGroup(
+          heading: 'Fantasy & Anime World 🦄',
+          items: [
+            _StylePreset(
+              title: 'Butterfly Fairy',
+              badge: 'MAGIC',
+              tool: AiToolType.aiArt,
+              gradient: [Color(0xFF10B981), Color(0xFFF59E0B)],
+              icon: Icons.flutter_dash_rounded,
+            ),
+            _StylePreset(
+              title: 'Mini Me 3D',
+              badge: 'CUTE',
+              tool: AiToolType.aiArt,
+              gradient: [Color(0xFF6366F1), Color(0xFFEC4899)],
+              icon: Icons.child_care_rounded,
+            ),
+            _StylePreset(
+              title: 'Royal Wedding',
+              badge: 'VIP',
+              tool: AiToolType.aiRetouch,
+              gradient: [Color(0xFFBE185D), Color(0xFFF43F5E)],
+              icon: Icons.diamond_rounded,
+            ),
+          ],
+        ),
+        _CategoryGroup(
+          heading: "Autumn, B&W & '90s Yearbook 🎓",
+          items: [
+            _StylePreset(
+              title: 'Golden Field',
+              badge: 'AUTUMN',
+              tool: AiToolType.colorize,
+              gradient: [Color(0xFFB45309), Color(0xFF92400E)],
+              icon: Icons.park_rounded,
+            ),
+            _StylePreset(
+              title: 'Black & White',
+              badge: 'MONO',
+              tool: AiToolType.aiEditor,
+              gradient: [Color(0xFF334155), Color(0xFF09090B)],
+              icon: Icons.contrast_rounded,
+            ),
+            _StylePreset(
+              title: "'90s Yearbook",
+              badge: '90s',
+              tool: AiToolType.aiRestore,
+              gradient: [Color(0xFF1D4ED8), Color(0xFF9333EA)],
+              icon: Icons.school_rounded,
+            ),
+            _StylePreset(
+              title: 'Fashion Elite',
+              badge: 'PRO',
+              tool: AiToolType.improveClarity,
+              gradient: [Color(0xFF18181B), Color(0xFF3F3F46)],
+              icon: Icons.checkroom_rounded,
+            ),
+          ],
+        ),
+      ];
 
   Future<void> _pickAndLaunchTool(
     AiToolType toolType, {
@@ -424,9 +598,24 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
 
     return Scaffold(
+      floatingActionButton: _showScrollTop
+          ? FloatingActionButton.small(
+              backgroundColor: Colors.white,
+              foregroundColor: Colors.black,
+              onPressed: () {
+                _scrollController.animateTo(
+                  0,
+                  duration: const Duration(milliseconds: 450),
+                  curve: Curves.easeOut,
+                );
+              },
+              child: const Icon(Icons.keyboard_arrow_up_rounded, size: 26),
+            )
+          : null,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          controller: _scrollController,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -614,76 +803,101 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 20),
 
-              // 5. Category 1: Magic Videos
-              _buildSectionHeader(
-                title: 'Magic Videos 🎬',
-                onSeeMore: () => _showSeeMoreSheet('Magic Videos 🎬', _magicVideoPresets),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 162,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _magicVideoPresets.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) {
-                    final preset = _magicVideoPresets[index];
-                    return _buildPresetCard(
-                      preset,
-                      width: 122,
-                      onTap: () => _launchMagicVideoStudio(preset.videoMotionType!),
-                    );
-                  },
+              // 5. Featured AI Restore Banner Card ("Try now" Pill)
+              GestureDetector(
+                onTap: () => _showSourceSelector(AiToolType.aiRestore),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF27272A), Color(0xFF4C1D95)],
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppTheme.neonPurple.withValues(alpha: 0.45)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'AI Restore 🎞️',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'Revive your cherished old memories',
+                              style: TextStyle(color: Colors.white70, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Text(
+                          'Try now',
+                          style: TextStyle(
+                            color: Colors.black,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 22),
 
-              // 6. Category 2: Popular
-              _buildSectionHeader(
-                title: 'Popular 🔥',
-                onSeeMore: () => _showSeeMoreSheet('Popular 🔥', _popularPresets),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 162,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _popularPresets.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) {
-                    final preset = _popularPresets[index];
-                    return _buildPresetCard(
-                      preset,
-                      width: 122,
-                      onTap: () => _showSourceSelector(preset.tool!),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 22),
-
-              // 7. Category 3: Trending
-              _buildSectionHeader(
-                title: 'Trending 🔥',
-                onSeeMore: () => _showSeeMoreSheet('Trending 🔥', _trendingPresets),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 162,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _trendingPresets.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) {
-                    final preset = _trendingPresets[index];
-                    return _buildPresetCard(
-                      preset,
-                      width: 122,
-                      onTap: () => _showSourceSelector(preset.tool!),
-                    );
-                  },
-                ),
-              ),
+              // 6. Render All 8 Rich Scrollable Photo Categories
+              ..._allCategories.map((cat) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildSectionHeader(
+                        title: cat.heading,
+                        onSeeMore: () => _showSeeMoreSheet(cat.heading, cat.items),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 162,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: cat.items.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 12),
+                          itemBuilder: (context, index) {
+                            final preset = cat.items[index];
+                            return _buildPresetCard(
+                              preset,
+                              width: 122,
+                              onTap: () {
+                                if (preset.videoMotionType != null) {
+                                  _launchMagicVideoStudio(preset.videoMotionType!);
+                                } else if (preset.tool != null) {
+                                  _showSourceSelector(preset.tool!);
+                                }
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
             ],
           ),
         ),
@@ -698,14 +912,19 @@ class _HomeScreenState extends State<HomeScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: AppTheme.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppTheme.textPrimary,
+              fontSize: 17.5,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
+        const SizedBox(width: 8),
         GestureDetector(
           onTap: onSeeMore,
           child: Container(
@@ -738,75 +957,93 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: onTap,
       child: Container(
         width: width,
+        padding: preset.isPolaroidFrame ? const EdgeInsets.fromLTRB(7, 7, 7, 22) : EdgeInsets.zero,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: preset.gradient,
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          color: preset.isPolaroidFrame ? Colors.white : null,
+          gradient: preset.isPolaroidFrame
+              ? null
+              : LinearGradient(
+                  colors: preset.gradient,
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: Colors.white12),
         ),
-        child: Stack(
-          children: [
-            Center(
-              child: Icon(
-                preset.icon,
-                size: 50,
-                color: Colors.white.withValues(alpha: 0.88),
+        child: Container(
+          decoration: preset.isPolaroidFrame
+              ? BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: preset.gradient,
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                )
+              : null,
+          child: Stack(
+            children: [
+              Center(
+                child: Icon(
+                  preset.icon,
+                  size: 48,
+                  color: Colors.white.withValues(alpha: 0.9),
+                ),
               ),
-            ),
-            if (preset.badge.isNotEmpty)
+              if (preset.badge.isNotEmpty)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      preset.badge,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
-                top: 8,
-                right: 8,
+                left: 0,
+                right: 0,
+                bottom: 0,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.vertical(
+                      bottom: Radius.circular(preset.isPolaroidFrame ? 11 : 17),
+                    ),
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.85),
+                      ],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
                   ),
                   child: Text(
-                    preset.badge,
+                    preset.title,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 9.5,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
               ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(17)),
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.85),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
-                child: Text(
-                  preset.title,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
