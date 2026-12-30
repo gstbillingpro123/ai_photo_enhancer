@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
+import 'package:google_mlkit_selfie_segmentation/google_mlkit_selfie_segmentation.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 import '../config/app_constants.dart';
@@ -12,6 +13,9 @@ class _ProcessRequest {
   final double intensity;
   final bool applyWatermark;
   final int bgColorValue;
+  final List<double>? mlMask;
+  final int maskWidth;
+  final int maskHeight;
 
   _ProcessRequest({
     required this.bytes,
@@ -19,6 +23,9 @@ class _ProcessRequest {
     required this.intensity,
     required this.applyWatermark,
     required this.bgColorValue,
+    this.mlMask,
+    this.maskWidth = 0,
+    this.maskHeight = 0,
   });
 }
 
@@ -31,6 +38,31 @@ class ImageProcessorService {
     int bgColorValue = 0x00000000,
   }) async {
     final bytes = await inputFile.readAsBytes();
+    List<double>? mlMask;
+    int maskWidth = 0;
+    int maskHeight = 0;
+
+    // Run Google ML Kit Native Neural Network for Background Removal
+    if (toolType == AiToolType.bgRemove) {
+      try {
+        final segmenter = SelfieSegmenter(
+          mode: SegmenterMode.single,
+          enableRawSizeMask: true,
+        );
+        final inputImage = InputImage.fromFile(inputFile);
+        final SegmentationMask? mask = await segmenter.processImage(inputImage);
+        await segmenter.close();
+
+        if (mask != null) {
+          mlMask = mask.confidences;
+          maskWidth = mask.width;
+          maskHeight = mask.height;
+        }
+      } catch (e) {
+        debugPrint('ML Kit Segmentation fallback: $e');
+      }
+    }
+
     final processedBytes = await compute(
       _runNativeImageEngine,
       _ProcessRequest(
@@ -39,6 +71,9 @@ class ImageProcessorService {
         intensity: intensity.clamp(0.1, 1.0),
         applyWatermark: !isProUser,
         bgColorValue: bgColorValue,
+        mlMask: mlMask,
+        maskWidth: maskWidth,
+        maskHeight: maskHeight,
       ),
     );
 
@@ -53,6 +88,32 @@ class ImageProcessorService {
     img.Image? decoded = img.decodeImage(req.bytes);
     if (decoded == null) {
       return req.bytes;
+    }
+
+    // Apply ML Kit AI Cutout BEFORE resizing so mask coordinates match 100%
+    if (req.toolType == AiToolType.bgRemove &&
+        req.mlMask != null &&
+        req.maskWidth > 0 &&
+        req.maskHeight > 0) {
+      img.Image cutResult = _applyMlKitMask(
+        decoded,
+        req.mlMask!,
+        req.maskWidth,
+        req.maskHeight,
+        req.intensity,
+        req.bgColorValue,
+      );
+
+      if (cutResult.width > 1600 || cutResult.height > 1600) {
+        cutResult = cutResult.width >= cutResult.height
+            ? img.copyResize(cutResult, width: 1600, interpolation: img.Interpolation.cubic)
+            : img.copyResize(cutResult, height: 1600, interpolation: img.Interpolation.cubic);
+      }
+
+      if (req.applyWatermark) {
+        _drawFreeWatermark(cutResult);
+      }
+      return Uint8List.fromList(img.encodePng(cutResult));
     }
 
     if (decoded.width > 1600 || decoded.height > 1600) {
@@ -97,7 +158,7 @@ class ImageProcessorService {
         break;
 
       case AiToolType.bgRemove:
-        result = _smartSubjectCutout(result, factor, req.bgColorValue);
+        result = _fallbackCenterCutout(result, factor, req.bgColorValue);
         break;
 
       case AiToolType.aiRestore:
@@ -180,6 +241,56 @@ class ImageProcessorService {
     return Uint8List.fromList(img.encodePng(result));
   }
 
+  static img.Image _applyMlKitMask(
+    img.Image src,
+    List<double> mask,
+    int maskW,
+    int maskH,
+    double sensitivity,
+    int bgColorValue,
+  ) {
+    final w = src.width;
+    final h = src.height;
+    final out = img.Image(width: w, height: h, numChannels: 4);
+
+    // Threshold controlled by user slider (default ~0.55)
+    final double threshold = (0.30 + (sensitivity * 0.45)).clamp(0.25, 0.85);
+
+    final int customA = (bgColorValue >> 24) & 0xFF;
+    final int customR = (bgColorValue >> 16) & 0xFF;
+    final int customG = (bgColorValue >> 8) & 0xFF;
+    final int customB = bgColorValue & 0xFF;
+
+    for (int y = 0; y < h; y++) {
+      final my = ((y * maskH) ~/ h).clamp(0, maskH - 1);
+      final rowOffset = my * maskW;
+      for (int x = 0; x < w; x++) {
+        final mx = ((x * maskW) ~/ w).clamp(0, maskW - 1);
+        final confidence = mask[rowOffset + mx];
+        final p = src.getPixel(x, y);
+
+        if (confidence >= threshold) {
+          // Subject pixel (Keep crisp person)
+          out.setPixelRgba(x, y, p.r.toInt(), p.g.toInt(), p.b.toInt(), 255);
+        } else if (confidence >= threshold - 0.12 && customA == 0) {
+          // Smooth anti-aliased edge feathering for hair & shoulders
+          final edgeAlpha = (((confidence - (threshold - 0.12)) / 0.12) * 255)
+              .round()
+              .clamp(0, 255);
+          out.setPixelRgba(x, y, p.r.toInt(), p.g.toInt(), p.b.toInt(), edgeAlpha);
+        } else {
+          // Background pixel
+          if (customA == 0) {
+            out.setPixelRgba(x, y, 0, 0, 0, 0);
+          } else {
+            out.setPixelRgba(x, y, customR, customG, customB, 255);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
   static img.Image _blendImages(img.Image base, img.Image top, double alpha) {
     final out = img.Image.from(base);
     final inv = 1.0 - alpha;
@@ -196,21 +307,16 @@ class ImageProcessorService {
     return out;
   }
 
-  static img.Image _smartSubjectCutout(img.Image src, double toleranceFactor, int bgColorValue) {
+  static img.Image _fallbackCenterCutout(img.Image src, double toleranceFactor, int bgColorValue) {
     final w = src.width;
     final h = src.height;
     final out = img.Image(width: w, height: h, numChannels: 4);
-
     final cornerTL = src.getPixel(2, 2);
     final cornerTR = src.getPixel(w - 3, 2);
     final bgR = ((cornerTL.r + cornerTR.r) / 2).round();
     final bgG = ((cornerTL.g + cornerTR.g) / 2).round();
     final bgB = ((cornerTL.b + cornerTR.b) / 2).round();
-
     final double threshold = 45.0 + (55.0 * toleranceFactor);
-    final double cx = w / 2.0;
-    final double cy = h / 2.0;
-
     final int customA = (bgColorValue >> 24) & 0xFF;
     final int customR = (bgColorValue >> 16) & 0xFF;
     final int customG = (bgColorValue >> 8) & 0xFF;
@@ -219,23 +325,9 @@ class ImageProcessorService {
     for (int y = 0; y < h; y++) {
       for (int x = 0; x < w; x++) {
         final p = src.getPixel(x, y);
-        final dr = (p.r - bgR).abs();
-        final dg = (p.g - bgG).abs();
-        final db = (p.b - bgB).abs();
-        final colorDist = (dr + dg + db) / 3.0;
-
-        final normX = (x - cx) / cx;
-        final normY = (y - cy) / cy;
-        final centerDist = (normX * normX) + (normY * normY);
-
-        final isBackground = colorDist < threshold && centerDist > 0.28;
-
-        if (isBackground) {
-          if (customA == 0) {
-            out.setPixelRgba(x, y, 0, 0, 0, 0);
-          } else {
-            out.setPixelRgba(x, y, customR, customG, customB, 255);
-          }
+        final colorDist = ((p.r - bgR).abs() + (p.g - bgG).abs() + (p.b - bgB).abs()) / 3.0;
+        if (colorDist < threshold) {
+          out.setPixelRgba(x, y, customR, customG, customB, customA == 0 ? 0 : 255);
         } else {
           out.setPixelRgba(x, y, p.r.toInt(), p.g.toInt(), p.b.toInt(), 255);
         }
