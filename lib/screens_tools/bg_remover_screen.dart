@@ -19,7 +19,7 @@ class BgRemoverScreen extends StatefulWidget {
 }
 
 class _BgRemoverScreenState extends State<BgRemoverScreen> {
-  double _edgeSensitivity = 0.65;
+  double _edgeSensitivity = 0.55;
   int _selectedBgColor = 0x00000000;
   File? _cutoutFile;
   bool _isProcessing = false;
@@ -27,9 +27,23 @@ class _BgRemoverScreenState extends State<BgRemoverScreen> {
   final List<Map<String, dynamic>> _bgOptions = [
     {'label': 'Transparent', 'color': 0x00000000, 'display': Colors.transparent},
     {'label': 'Pure White', 'color': 0xFFFFFFFF, 'display': Colors.white},
-    {'label': 'Studio Blue', 'color': 0xFF2563EB, 'display': const Color(0xFF2563EB)},
+    {'label': 'Passport Blue', 'color': 0xFF1D4ED8, 'display': const Color(0xFF1D4ED8)},
+    {'label': 'Sky Blue', 'color': 0xFF0EA5E9, 'display': const Color(0xFF0EA5E9)},
+    {'label': 'Deep Navy', 'color': 0xFF1E3A8A, 'display': const Color(0xFF1E3A8A)},
+    {'label': 'Crimson Red', 'color': 0xFFDC2626, 'display': const Color(0xFFDC2626)},
+    {'label': 'Rose Pink', 'color': 0xFFF43F5E, 'display': const Color(0xFFF43F5E)},
     {'label': 'Neon Pink', 'color': 0xFFEC4899, 'display': const Color(0xFFEC4899)},
+    {'label': 'Soft Blush', 'color': 0xFFFBCFE8, 'display': const Color(0xFFFBCFE8)},
     {'label': 'Royal Purple', 'color': 0xFF7C3AED, 'display': const Color(0xFF7C3AED)},
+    {'label': 'Lavender', 'color': 0xFFC4B5FD, 'display': const Color(0xFFC4B5FD)},
+    {'label': 'Emerald', 'color': 0xFF10B981, 'display': const Color(0xFF10B981)},
+    {'label': 'Mint Green', 'color': 0xFF6EE7B7, 'display': const Color(0xFF6EE7B7)},
+    {'label': 'Teal Cyan', 'color': 0xFF14B8A6, 'display': const Color(0xFF14B8A6)},
+    {'label': 'Sunshine Yellow', 'color': 0xFFFACC15, 'display': const Color(0xFFFACC15)},
+    {'label': 'Sunset Orange', 'color': 0xFFF97316, 'display': const Color(0xFFF97316)},
+    {'label': 'Studio Gold', 'color': 0xFFD97706, 'display': const Color(0xFFD97706)},
+    {'label': 'Warm Cream', 'color': 0xFFFEF3C7, 'display': const Color(0xFFFEF3C7)},
+    {'label': 'Silver Gray', 'color': 0xFF94A3B8, 'display': const Color(0xFF94A3B8)},
     {'label': 'Pitch Black', 'color': 0xFF0B0B0F, 'display': const Color(0xFF0B0B0F)},
   ];
 
@@ -87,6 +101,11 @@ class _BgRemoverScreenState extends State<BgRemoverScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final activeColorName = _bgOptions.firstWhere(
+      (e) => e['color'] == _selectedBgColor,
+      orElse: () => {'label': 'Transparent'},
+    )['label'] as String;
+
     return Scaffold(
       appBar: AppBar(title: const Text('AI Background Remover')),
       body: SafeArea(
@@ -141,21 +160,41 @@ class _BgRemoverScreenState extends State<BgRemoverScreen> {
                     ),
                     const SizedBox(height: 18),
 
-                    const Text(
-                      'Replace Background Backdrop',
-                      style: TextStyle(
-                        color: AppTheme.textPrimary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Replace Background Backdrop',
+                          style: TextStyle(
+                            color: AppTheme.textPrimary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppTheme.bgCardElevated,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            activeColorName,
+                            style: const TextStyle(
+                              color: AppTheme.neonPink,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     SizedBox(
-                      height: 52,
+                      height: 54,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: _bgOptions.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 12),
+                        separatorBuilder: (_, __) => const SizedBox(width: 11),
                         itemBuilder: (context, index) {
                           final opt = _bgOptions[index];
                           final colorVal = opt['color'] as int;
@@ -173,12 +212,30 @@ class _BgRemoverScreenState extends State<BgRemoverScreen> {
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                   color: isSelected ? AppTheme.neonPink : AppTheme.borderSubtle,
-                                  width: isSelected ? 3 : 1.5,
+                                  width: isSelected ? 3.2 : 1.5,
                                 ),
+                                boxShadow: isSelected
+                                    ? [
+                                        BoxShadow(
+                                          color: AppTheme.neonPink.withValues(alpha: 0.45),
+                                          blurRadius: 10,
+                                        ),
+                                      ]
+                                    : [],
                               ),
                               child: colorVal == 0x00000000
                                   ? const Icon(Icons.grid_on_rounded, color: Colors.white70, size: 20)
-                                  : null,
+                                  : isSelected
+                                      ? Icon(
+                                          Icons.check_rounded,
+                                          color: colorVal == 0xFFFFFFFF ||
+                                                  colorVal == 0xFFFACC15 ||
+                                                  colorVal == 0xFFFEF3C7
+                                              ? Colors.black
+                                              : Colors.white,
+                                          size: 20,
+                                        )
+                                      : null,
                             ),
                           );
                         },
@@ -235,7 +292,9 @@ class _BgRemoverScreenState extends State<BgRemoverScreen> {
             Padding(
               padding: const EdgeInsets.all(18),
               child: GradientButton(
-                label: 'Export Transparent PNG',
+                label: _selectedBgColor == 0x00000000
+                    ? 'Export Transparent PNG'
+                    : 'Save Studio Backdrop HD',
                 icon: Icons.download_rounded,
                 colors: const [AppTheme.neonCyan, Color(0xFF3B82F6)],
                 isLoading: _isProcessing,
