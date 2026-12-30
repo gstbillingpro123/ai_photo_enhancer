@@ -15,7 +15,7 @@ class BeforeAfterSlider extends StatefulWidget {
     super.key,
     this.beforeFile,
     this.afterFile,
-    this.height = 265,
+    this.height = 340,
     this.autoAnimateDemo = false,
   });
 
@@ -67,19 +67,16 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
     const int h = 320;
     final hd = img.Image(width: w, height: h);
 
-    // Paint rich studio portrait illustration with hair, face, eyes, shoulders & neon rim light
     for (int y = 0; y < h; y++) {
       for (int x = 0; x < w; x++) {
         final nx = (x - w / 2) / (w / 2);
         final ny = (y - h / 2) / (h / 2);
         final dist = nx * nx + ny * ny;
 
-        // Studio violet-pink bokeh background
         int r = (34 + (1 - dist.clamp(0.0, 1.0)) * 75 + (nx > 0 ? 45 : 0)).round().clamp(0, 255);
         int g = (18 + (1 - dist.clamp(0.0, 1.0)) * 28).round().clamp(0, 255);
         int b = (68 + (1 - dist.clamp(0.0, 1.0)) * 125).round().clamp(0, 255);
 
-        // Shoulders / Jacket silhouette
         final shoulderDist = (nx * nx) / 0.42 + ((ny - 0.95) * (ny - 0.95)) / 0.35;
         if (shoulderDist < 1.0 && ny > 0.35) {
           r = 28;
@@ -87,14 +84,12 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
           b = 48;
         }
 
-        // Neck
         if (nx.abs() < 0.13 && ny > 0.15 && ny < 0.55) {
           r = 212;
           g = 158;
           b = 128;
         }
 
-        // Face oval with studio lighting
         final faceDist = (nx * nx) / 0.085 + ((ny + 0.08) * (ny + 0.08)) / 0.19;
         if (faceDist < 1.0) {
           final shade = (1.0 - faceDist * 0.25);
@@ -103,7 +98,6 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
           b = (156 * shade).round().clamp(0, 255);
         }
 
-        // Hair crown
         final hairDist = (nx * nx) / 0.105 + ((ny + 0.24) * (ny + 0.24)) / 0.16;
         if (hairDist < 1.0 && ny < -0.06) {
           r = 22;
@@ -111,7 +105,6 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
           b = 30;
         }
 
-        // Eyes
         final leftEye = ((nx + 0.11) * (nx + 0.11)) / 0.0022 + ((ny + 0.11) * (ny + 0.11)) / 0.0014;
         final rightEye = ((nx - 0.11) * (nx - 0.11)) / 0.0022 + ((ny + 0.11) * (ny + 0.11)) / 0.0014;
         if (leftEye < 1.0 || rightEye < 1.0) {
@@ -120,7 +113,6 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
           b = 35;
         }
 
-        // Warm smile curve
         if (nx.abs() < 0.09 && (ny - 0.09).abs() < 0.015) {
           r = 195;
           g = 95;
@@ -187,8 +179,6 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                     clipper: _LeftHalfClipper(widthFactor: _splitPosition),
                     child: _buildBeforeLayer(),
                   ),
-
-                  // Top Floating Pills
                   Positioned(
                     top: 12,
                     left: 12,
@@ -199,8 +189,6 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                     right: 12,
                     child: _buildTag('AFTER • 4K AI', AppTheme.neonPink.withValues(alpha: 0.92)),
                   ),
-
-                  // Bottom Hint Pill
                   if (widget.beforeFile == null)
                     Positioned(
                       bottom: 10,
@@ -225,8 +213,6 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                         ),
                       ),
                     ),
-
-                  // Vertical Neon Divider
                   Positioned(
                     left: dividerX - 1.5,
                     top: 0,
@@ -238,8 +224,6 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                       ),
                     ),
                   ),
-
-                  // Glowing Drag Handle
                   Positioned(
                     left: dividerX - 21,
                     top: (widget.height / 2) - 21,
@@ -275,7 +259,10 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
 
   Widget _buildBeforeLayer() {
     if (widget.beforeFile != null && widget.beforeFile!.existsSync()) {
-      return Image.file(widget.beforeFile!, fit: BoxFit.cover);
+      return Container(
+        color: AppTheme.bgCardDark,
+        child: Image.file(widget.beforeFile!, fit: BoxFit.contain),
+      );
     }
     if (_cachedDemoBefore != null) {
       return Image.memory(_cachedDemoBefore!, fit: BoxFit.cover, gaplessPlayback: true);
@@ -285,7 +272,10 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
 
   Widget _buildAfterLayer() {
     if (widget.afterFile != null && widget.afterFile!.existsSync()) {
-      return Image.file(widget.afterFile!, fit: BoxFit.cover);
+      return Container(
+        color: AppTheme.bgCardDark,
+        child: Image.file(widget.afterFile!, fit: BoxFit.contain),
+      );
     }
     if (_cachedDemoAfter != null) {
       return Image.memory(_cachedDemoAfter!, fit: BoxFit.cover, gaplessPlayback: true);
