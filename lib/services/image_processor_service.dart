@@ -42,7 +42,7 @@ class ImageProcessorService {
     int maskWidth = 0;
     int maskHeight = 0;
 
-    if (toolType == AiToolType.bgRemove) {
+    if (toolType == AiToolType.bgRemove || toolType == AiToolType.passportPhoto) {
       try {
         final segmenter = SelfieSegmenter(
           mode: SegmenterMode.single,
@@ -115,7 +115,27 @@ class ImageProcessorService {
       return Uint8List.fromList(img.encodePng(cutResult));
     }
 
-    // Preserve crisp 1800px HD studio resolution
+    // 2. Official Passport Photo Maker (3.5cm x 4.5cm ratio with Studio Blue Backdrop & White Frame)
+    if (req.toolType == AiToolType.passportPhoto) {
+      img.Image baseCut = decoded;
+      const int passportBg = 0xFF1D4ED8; // Classic Studio Passport Blue
+      if (req.mlMask != null && req.maskWidth > 0 && req.maskHeight > 0) {
+        baseCut = _applyMlKitMask(
+          decoded,
+          req.mlMask!,
+          req.maskWidth,
+          req.maskHeight,
+          0.65,
+          passportBg,
+        );
+      }
+      final passportOut = _formatPassportCard(baseCut);
+      if (req.applyWatermark) {
+        _drawFreeWatermark(passportOut);
+      }
+      return Uint8List.fromList(img.encodePng(passportOut));
+    }
+
     if (decoded.width > 1800 || decoded.height > 1800) {
       decoded = decoded.width >= decoded.height
           ? img.copyResize(decoded, width: 1800, interpolation: img.Interpolation.cubic)
@@ -128,7 +148,6 @@ class ImageProcessorService {
     switch (req.toolType) {
       case AiToolType.enhance:
       case AiToolType.improveClarity:
-        // Studio Unsharp Masking for 4K eye/hair crispness without grain
         result = _applyUnsharpMask(result, amount: 0.85 * factor, radius: 2);
         result = img.adjustColor(
           result,
@@ -141,7 +160,6 @@ class ImageProcessorService {
 
       case AiToolType.beautify:
       case AiToolType.aiRetouch:
-        // Skin-aware soft porcelain smoothing + detail preservation
         final smoothed = img.gaussianBlur(result, radius: (3 * factor).ceil().clamp(1, 4));
         result = _skinAwareBlend(result, smoothed, 0.55 * factor);
         result = _applyUnsharpMask(result, amount: 0.35 * factor, radius: 1);
@@ -154,11 +172,19 @@ class ImageProcessorService {
         break;
 
       case AiToolType.bgRemove:
+      case AiToolType.passportPhoto:
         result = _fallbackCenterCutout(result, factor, req.bgColorValue);
         break;
 
+      case AiToolType.socialResize:
+        result = _buildSocialSquareCanvas(result, factor);
+        break;
+
+      case AiToolType.pencilSketch:
+        result = _buildPencilSketchArt(result, factor);
+        break;
+
       case AiToolType.aiRestore:
-        // Denoise + Auto-Levels + Edge Recovery for old/faded photos
         result = img.gaussianBlur(result, radius: 1);
         result = _autoWhiteBalance(result, 0.65 * factor);
         result = _applyUnsharpMask(result, amount: 0.75 * factor, radius: 2);
@@ -170,7 +196,6 @@ class ImageProcessorService {
         break;
 
       case AiToolType.colorize:
-        // True-tone color restoration & warm vibrancy boost
         result = _autoWhiteBalance(result, 0.5 * factor);
         result = img.adjustColor(
           result,
@@ -187,13 +212,11 @@ class ImageProcessorService {
         break;
 
       case AiToolType.descratch:
-        // Scratch & noise suppression followed by micro-sharpening
         result = img.gaussianBlur(result, radius: (2 * factor).ceil().clamp(1, 3));
         result = _applyUnsharpMask(result, amount: 0.65 * factor, radius: 2);
         break;
 
       case AiToolType.aiEditor:
-        // S-Curve DSLR Dynamic Range + Subtle Studio Vignette
         result = _applySCurveContrast(result, 0.55 * factor);
         result = img.adjustColor(
           result,
@@ -204,7 +227,6 @@ class ImageProcessorService {
         break;
 
       case AiToolType.aiArt:
-        // Stylized Digital Painting & Neon Studio Grade
         final smoothPaint = img.gaussianBlur(result, radius: 2);
         result = img.quantize(smoothPaint, numberOfColors: (30 - (12 * factor)).round().clamp(12, 32));
         result = _applyUnsharpMask(result, amount: 0.6 * factor, radius: 1);
@@ -219,7 +241,59 @@ class ImageProcessorService {
     return Uint8List.fromList(img.encodePng(result));
   }
 
-  // Professional Unsharp Masking (Sharpens edges cleanly without noise)
+  static img.Image _formatPassportCard(img.Image src) {
+    const int targetW = 700;
+    const int targetH = 900;
+    const int border = 24;
+
+    final canvas = img.Image(width: targetW, height: targetH);
+    img.fill(canvas, color: img.ColorRgb8(255, 255, 255));
+
+    final innerW = targetW - (border * 2);
+    final innerH = targetH - (border * 2);
+    final resized = img.copyResizeCropSquare(src, size: innerW);
+    final fitted = img.copyResize(src, width: innerW, height: innerH, interpolation: img.Interpolation.cubic);
+
+    img.compositeImage(canvas, fitted, dstX: border, dstY: border);
+    return canvas;
+  }
+
+  static img.Image _buildSocialSquareCanvas(img.Image src, double factor) {
+    const int size = 1080;
+    final blurredBg = img.gaussianBlur(
+      img.copyResize(src, width: size, height: size, interpolation: img.Interpolation.linear),
+      radius: (18 * factor).round().clamp(8, 24),
+    );
+    final darkenedBg = img.adjustColor(blurredBg, brightness: 0.72);
+
+    final bool isLandscape = src.width >= src.height;
+    final fg = isLandscape
+        ? img.copyResize(src, width: size, interpolation: img.Interpolation.cubic)
+        : img.copyResize(src, height: size, interpolation: img.Interpolation.cubic);
+
+    final dstX = (size - fg.width) ~/ 2;
+    final dstY = (size - fg.height) ~/ 2;
+    img.compositeImage(darkenedBg, fg, dstX: dstX, dstY: dstY);
+    return darkenedBg;
+  }
+
+  static img.Image _buildPencilSketchArt(img.Image src, double factor) {
+    final gray = img.grayscale(img.Image.from(src));
+    final edges = img.sobel(img.Image.from(gray));
+    final out = img.Image(width: src.width, height: src.height);
+
+    for (int y = 0; y < out.height; y++) {
+      for (int x = 0; x < out.width; x++) {
+        final g = gray.getPixel(x, y).r;
+        final e = edges.getPixel(x, y).r;
+        final sketchVal = (255 - (e * (1.2 + factor))).clamp(20, 255);
+        final blended = (sketchVal * 0.75 + g * 0.25).round().clamp(0, 255);
+        out.setPixelRgba(x, y, blended, blended, blended, 255);
+      }
+    }
+    return img.adjustColor(out, contrast: 1.25);
+  }
+
   static img.Image _applyUnsharpMask(img.Image src, {required double amount, required int radius}) {
     final blurred = img.gaussianBlur(src, radius: radius);
     final out = img.Image.from(src);
@@ -238,7 +312,6 @@ class ImageProcessorService {
     return out;
   }
 
-  // Skin-Aware Portrait Smoothing (Keeps eyes/hair sharp while smoothing skin)
   static img.Image _skinAwareBlend(img.Image base, img.Image smooth, double strength) {
     final out = img.Image.from(base);
     for (int y = 0; y < out.height; y++) {
@@ -246,7 +319,6 @@ class ImageProcessorService {
         final p1 = base.getPixel(x, y);
         final p2 = smooth.getPixel(x, y);
 
-        // Detect warm skin tones
         final bool isSkinTone = p1.r > 85 && p1.g > 45 && p1.b > 25 && (p1.r > p1.g) && (p1.g > p1.b);
         final double alpha = isSkinTone ? strength : (strength * 0.25);
         final double inv = 1.0 - alpha;
@@ -260,7 +332,6 @@ class ImageProcessorService {
     return out;
   }
 
-  // Automatic White Balance & Contrast Stretch
   static img.Image _autoWhiteBalance(img.Image src, double strength) {
     double sumR = 0, sumG = 0, sumB = 0;
     int count = 0;
@@ -300,7 +371,6 @@ class ImageProcessorService {
     return out;
   }
 
-  // DSLR S-Curve Dynamic Contrast
   static img.Image _applySCurveContrast(img.Image src, double strength) {
     final out = img.Image.from(src);
     for (int y = 0; y < out.height; y++) {
