@@ -49,6 +49,12 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
         return 'AI Retouch';
       case AiToolType.improveClarity:
         return 'Improve Clarity';
+      case AiToolType.passportPhoto:
+        return 'Passport Photo';
+      case AiToolType.socialResize:
+        return 'Social Resize';
+      case AiToolType.pencilSketch:
+        return 'Pencil Sketch';
       case AiToolType.aiRestore:
         return 'AI Restore';
       case AiToolType.colorize:
@@ -112,6 +118,9 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
     final quickTools = [
       AiToolType.enhance,
       AiToolType.beautify,
+      AiToolType.passportPhoto,
+      AiToolType.socialResize,
+      AiToolType.pencilSketch,
       AiToolType.improveClarity,
       AiToolType.aiRetouch,
       AiToolType.aiRestore,
@@ -140,11 +149,11 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                         BeforeAfterSlider(
                           beforeFile: widget.initialImage,
                           afterFile: _processedFile ?? widget.initialImage,
-                          height: 320,
+                          height: 330,
                         ),
                         if (_isProcessing)
                           Container(
-                            height: 320,
+                            height: 330,
                             decoration: BoxDecoration(
                               color: Colors.black.withValues(alpha: 0.65),
                               borderRadius: BorderRadius.circular(22),
@@ -156,7 +165,7 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                                   CircularProgressIndicator(color: AppTheme.neonPink),
                                   SizedBox(height: 12),
                                   Text(
-                                    'AI Engine Processing...',
+                                    'AI Studio Engine Processing...',
                                     style: TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.w700,
@@ -170,7 +179,6 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    // Intensity Slider
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
