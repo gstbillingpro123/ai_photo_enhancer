@@ -1,9 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 import '../config/app_constants.dart';
 import '../config/app_theme.dart';
 import '../models/ai_tool_model.dart';
@@ -12,15 +10,15 @@ import '../screens_auth/paywall_screen.dart';
 import '../screens_tools/bg_remover_screen.dart';
 import '../screens_tools/photo_editor_screen.dart';
 import '../widgets/before_after_slider.dart';
-import '../widgets/gradient_button.dart';
 import '../widgets/offer_timer_pill.dart';
+import 'ai_videos_screen.dart';
 
 class _StylePreset {
   final String title;
   final String badge;
-  final String imageUrl;
+  final String assetPath;
   final AiToolType? tool;
-  final String? videoMotionType;
+  final int? videoTemplateIndex;
   final List<Color> fallbackGradient;
   final bool isPolaroidFrame;
   final bool showSplitEffect;
@@ -28,9 +26,9 @@ class _StylePreset {
   const _StylePreset({
     required this.title,
     required this.badge,
-    required this.imageUrl,
+    required this.assetPath,
     this.tool,
-    this.videoMotionType,
+    this.videoTemplateIndex,
     required this.fallbackGradient,
     this.isPolaroidFrame = false,
     this.showSplitEffect = false,
@@ -82,35 +80,31 @@ class _HomeScreenState extends State<HomeScreen> {
           heading: 'Magic Videos 🎬',
           items: [
             _StylePreset(
-              title: 'Festive Star ✨',
+              title: 'Rose Moment 🌷',
               badge: 'HOT',
-              imageUrl:
-                  'https://unsplash.com',
-              videoMotionType: '3D Cinematic Zoom',
+              assetPath: 'assets/images/p1.jpg',
+              videoTemplateIndex: 0,
               fallbackGradient: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
             ),
             _StylePreset(
-              title: 'Glam Storm 💃',
+              title: 'Spark Kiss ✨',
               badge: 'AI',
-              imageUrl:
-                  'https://unsplash.com',
-              videoMotionType: 'Neon Glow Motion',
+              assetPath: 'assets/images/p2.jpg',
+              videoTemplateIndex: 1,
               fallbackGradient: [Color(0xFF06B6D4), Color(0xFF3B82F6)],
             ),
             _StylePreset(
-              title: 'Royal Swing 🌹',
+              title: 'Vivaah 👰',
               badge: 'NEW',
-              imageUrl:
-                  'https://unsplash.com',
-              videoMotionType: 'Royal Parallax Wave',
+              assetPath: 'assets/images/p3.jpg',
+              videoTemplateIndex: 2,
               fallbackGradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
             ),
             _StylePreset(
-              title: 'Portrait Live',
+              title: 'Wild Ski 🏂',
               badge: 'HD',
-              imageUrl:
-                  'https://unsplash.com',
-              videoMotionType: 'Smooth Studio Pan',
+              assetPath: 'assets/images/p4.jpg',
+              videoTemplateIndex: 3,
               fallbackGradient: [Color(0xFF10B981), Color(0xFF059669)],
             ),
           ],
@@ -121,8 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _StylePreset(
               title: '4K Split Fix',
               badge: 'HOT',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p5.jpg',
               tool: AiToolType.enhance,
               fallbackGradient: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
               showSplitEffect: true,
@@ -130,8 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _StylePreset(
               title: 'Glam Portrait',
               badge: 'PRO',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p6.jpg',
               tool: AiToolType.beautify,
               fallbackGradient: [Color(0xFFEC4899), Color(0xFF8B5CF6)],
               showSplitEffect: true,
@@ -139,8 +131,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _StylePreset(
               title: '3D Cartoon Art',
               badge: 'AI',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p7.jpg',
               tool: AiToolType.aiArt,
               fallbackGradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
               showSplitEffect: true,
@@ -148,8 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _StylePreset(
               title: 'Passport ID Pro',
               badge: 'ID',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p8.jpg',
               tool: AiToolType.passportPhoto,
               fallbackGradient: [Color(0xFF2563EB), Color(0xFF06B6D4)],
             ),
@@ -161,24 +151,21 @@ class _HomeScreenState extends State<HomeScreen> {
             _StylePreset(
               title: 'Winter Fur Luxe',
               badge: 'TREND',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p9.jpg',
               tool: AiToolType.improveClarity,
               fallbackGradient: [Color(0xFF1E3A8A), Color(0xFF38BDF8)],
             ),
             _StylePreset(
               title: 'Studio Gentleman',
               badge: 'TOP',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p10.jpg',
               tool: AiToolType.aiRetouch,
               fallbackGradient: [Color(0xFF334155), Color(0xFF09090B)],
             ),
             _StylePreset(
               title: 'Couple Story',
               badge: 'SNAP',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p11.jpg',
               tool: AiToolType.colorize,
               fallbackGradient: [Color(0xFF831843), Color(0xFF4C1D95)],
               isPolaroidFrame: true,
@@ -191,24 +178,21 @@ class _HomeScreenState extends State<HomeScreen> {
             _StylePreset(
               title: '90s Anime',
               badge: 'RETRO',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p12.jpg',
               tool: AiToolType.aiArt,
               fallbackGradient: [Color(0xFFF43F5E), Color(0xFFFB923C)],
             ),
             _StylePreset(
               title: 'Clay 3D Art',
               badge: 'HOT',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p13.jpg',
               tool: AiToolType.beautify,
               fallbackGradient: [Color(0xFFD97706), Color(0xFF78350F)],
             ),
             _StylePreset(
               title: 'Glam Doll',
               badge: 'PINK',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p14.jpg',
               tool: AiToolType.aiRetouch,
               fallbackGradient: [Color(0xFFEC4899), Color(0xFFF472B6)],
             ),
@@ -220,153 +204,51 @@ class _HomeScreenState extends State<HomeScreen> {
             _StylePreset(
               title: 'Kimono Art',
               badge: 'ART',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p15.jpg',
               tool: AiToolType.aiArt,
               fallbackGradient: [Color(0xFFB45309), Color(0xFF7C2D12)],
             ),
             _StylePreset(
               title: 'Beach Glow',
               badge: 'SUN',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p16.jpg',
               tool: AiToolType.colorize,
               fallbackGradient: [Color(0xFF0284C7), Color(0xFFF59E0B)],
             ),
             _StylePreset(
               title: 'Spectre Ink',
               badge: 'DARK',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p17.jpg',
               tool: AiToolType.pencilSketch,
               fallbackGradient: [Color(0xFF312E81), Color(0xFF1E1B4B)],
             ),
           ],
         ),
         _CategoryGroup(
-          heading: 'Winter Vibe & New Year 🎉',
-          items: [
-            _StylePreset(
-              title: 'Winter Snow',
-              badge: '❄️',
-              imageUrl:
-                  'https://unsplash.com',
-              tool: AiToolType.improveClarity,
-              fallbackGradient: [Color(0xFF1E3A8A), Color(0xFF38BDF8)],
-            ),
-            _StylePreset(
-              title: 'New Year Gold',
-              badge: '2027',
-              imageUrl:
-                  'https://unsplash.com',
-              tool: AiToolType.aiEditor,
-              fallbackGradient: [Color(0xFFD97706), Color(0xFF111827)],
-            ),
-            _StylePreset(
-              title: 'Adventure Hero',
-              badge: 'EPIC',
-              imageUrl:
-                  'https://unsplash.com',
-              tool: AiToolType.enhance,
-              fallbackGradient: [Color(0xFF7C3AED), Color(0xFF3B82F6)],
-            ),
-          ],
-        ),
-        _CategoryGroup(
-          heading: 'Polaroid Style 📸',
+          heading: 'Polaroid & Festive 📸',
           items: [
             _StylePreset(
               title: 'Memory Frame',
               badge: 'SNAP',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p18.jpg',
               tool: AiToolType.aiRestore,
               fallbackGradient: [Color(0xFF991B1B), Color(0xFFB45309)],
               isPolaroidFrame: true,
             ),
             _StylePreset(
-              title: 'Festive Pair',
-              badge: 'LOVE',
-              imageUrl:
-                  'https://unsplash.com',
-              tool: AiToolType.beautify,
-              fallbackGradient: [Color(0xFF831843), Color(0xFF4C1D95)],
+              title: 'New Year Gold',
+              badge: '2027',
+              assetPath: 'assets/images/p19.jpg',
+              tool: AiToolType.aiEditor,
+              fallbackGradient: [Color(0xFFD97706), Color(0xFF111827)],
               isPolaroidFrame: true,
-            ),
-            _StylePreset(
-              title: 'Birthday Wish',
-              badge: '🎂',
-              imageUrl:
-                  'https://unsplash.com',
-              tool: AiToolType.colorize,
-              fallbackGradient: [Color(0xFF047857), Color(0xFF065F46)],
-              isPolaroidFrame: true,
-            ),
-          ],
-        ),
-        _CategoryGroup(
-          heading: 'Fantasy & Anime World 🦄',
-          items: [
-            _StylePreset(
-              title: 'Sun-Kissed',
-              badge: 'MAGIC',
-              imageUrl:
-                  'https://unsplash.com',
-              tool: AiToolType.aiArt,
-              fallbackGradient: [Color(0xFF10B981), Color(0xFFF59E0B)],
-            ),
-            _StylePreset(
-              title: 'Flash Film',
-              badge: 'GLOW',
-              imageUrl:
-                  'https://unsplash.com',
-              tool: AiToolType.aiRetouch,
-              fallbackGradient: [Color(0xFF6366F1), Color(0xFFEC4899)],
-            ),
-            _StylePreset(
-              title: 'Royal Wedding',
-              badge: 'VIP',
-              imageUrl:
-                  'https://unsplash.com',
-              tool: AiToolType.beautify,
-              fallbackGradient: [Color(0xFFBE185D), Color(0xFFF43F5E)],
-            ),
-          ],
-        ),
-        _CategoryGroup(
-          heading: "Autumn, B&W & '90s Yearbook 🎓",
-          items: [
-            _StylePreset(
-              title: 'Golden Field',
-              badge: 'AUTUMN',
-              imageUrl:
-                  'https://unsplash.com',
-              tool: AiToolType.colorize,
-              fallbackGradient: [Color(0xFFB45309), Color(0xFF92400E)],
             ),
             _StylePreset(
               title: 'Black & White',
               badge: 'MONO',
-              imageUrl:
-                  'https://unsplash.com',
+              assetPath: 'assets/images/p20.jpg',
               tool: AiToolType.aiEditor,
               fallbackGradient: [Color(0xFF334155), Color(0xFF09090B)],
-            ),
-            _StylePreset(
-              title: "'90s Yearbook",
-              badge: '90s',
-              imageUrl:
-                  'https://unsplash.com',
-              tool: AiToolType.aiRestore,
-              fallbackGradient: [Color(0xFF1D4ED8), Color(0xFF9333EA)],
-            ),
-            _StylePreset(
-              title: 'Fashion Elite',
-              badge: 'PRO',
-              imageUrl:
-                  'https://unsplash.com',
-              tool: AiToolType.improveClarity,
-              fallbackGradient: [Color(0xFF18181B), Color(0xFF3F3F46)],
             ),
           ],
         ),
@@ -405,30 +287,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
     }
-  }
-
-  Future<void> _launchMagicVideoStudio(String motionStyle) async {
-    final appState = context.read<AppStateProvider>();
-    if (!appState.canPerformEdit) {
-      _showLimitReachedDialog();
-      return;
-    }
-
-    final XFile? picked = await _picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 95,
-    );
-    if (picked == null || !mounted) return;
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => _MagicVideoPlayerScreen(
-          imageFile: File(picked.path),
-          motionStyle: motionStyle,
-        ),
-      ),
-    );
   }
 
   void _showSourceSelector(AiToolType toolType) {
@@ -591,8 +449,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: double.infinity,
                   onTap: () {
                     Navigator.pop(ctx);
-                    if (item.videoMotionType != null) {
-                      _launchMagicVideoStudio(item.videoMotionType!);
+                    if (item.videoTemplateIndex != null) {
+                      AiVideosScreen.openTemplatePreview(
+                        context,
+                        AiVideosScreen.templates[item.videoTemplateIndex!],
+                      );
                     } else if (item.tool != null) {
                       _showSourceSelector(item.tool!);
                     }
@@ -681,7 +542,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Top Luxury Header
+              // Top Luxury Header
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -752,11 +613,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 14),
 
-              // 2. Real Portrait Before/After Split Showcase Banner
+              // Offline Asset Before/After Split Showcase Banner
               const BeforeAfterSlider(height: 235, autoAnimateDemo: true),
               const SizedBox(height: 14),
 
-              // 3. UpFoto-Style White "Enhance" Button & Dark "Beautify" Button
+              // UpFoto-Style White "Enhance" Button & Dark "Beautify" Button
               Row(
                 children: [
                   Expanded(
@@ -815,7 +676,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 18),
 
-              // 4. 2-Row Compact 10-Icon Grid
+              // 2-Row Compact 10-Icon Grid
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -832,7 +693,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   return GestureDetector(
                     onTap: () {
                       if (item['isVideo'] == true) {
-                        _launchMagicVideoStudio('3D Cinematic Zoom');
+                        AiVideosScreen.openTemplatePreview(
+                          context,
+                          AiVideosScreen.templates.first,
+                        );
                       } else {
                         _showSourceSelector(item['tool'] as AiToolType);
                       }
@@ -898,7 +762,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 22),
 
-              // 5. Render All 9 Real-Photo Portrait Categories
+              // All Offline Real-Portrait Categories
               ..._allCategories.map((cat) {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 22),
@@ -922,8 +786,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               preset,
                               width: 126,
                               onTap: () {
-                                if (preset.videoMotionType != null) {
-                                  _launchMagicVideoStudio(preset.videoMotionType!);
+                                if (preset.videoTemplateIndex != null) {
+                                  AiVideosScreen.openTemplatePreview(
+                                    context,
+                                    AiVideosScreen.templates[preset.videoTemplateIndex!],
+                                  );
                                 } else if (preset.tool != null) {
                                   _showSourceSelector(preset.tool!);
                                 }
@@ -1006,8 +873,8 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.network(
-                preset.imageUrl,
+              Image.asset(
+                preset.assetPath,
                 fit: BoxFit.cover,
                 alignment: Alignment.topCenter,
                 errorBuilder: (_, __, ___) => Container(
@@ -1034,7 +901,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
 
-              if (preset.videoMotionType != null)
+              if (preset.videoTemplateIndex != null)
                 Center(
                   child: Container(
                     padding: const EdgeInsets.all(8),
@@ -1097,219 +964,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MagicVideoPlayerScreen extends StatefulWidget {
-  final File imageFile;
-  final String motionStyle;
-
-  const _MagicVideoPlayerScreen({
-    required this.imageFile,
-    required this.motionStyle,
-  });
-
-  @override
-  State<_MagicVideoPlayerScreen> createState() => _MagicVideoPlayerScreenState();
-}
-
-class _MagicVideoPlayerScreenState extends State<_MagicVideoPlayerScreen>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late String _activeStyle;
-
-  @override
-  void initState() {
-    super.initState();
-    _activeStyle = widget.motionStyle;
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 4),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _saveToGallery() async {
-    try {
-      await Gal.putImage(widget.imageFile.path);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✅ Saved to Phone Gallery in HD!'),
-          backgroundColor: AppTheme.successGreen,
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error saving: $e'),
-          backgroundColor: AppTheme.errorRed,
-        ),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final styles = [
-      '3D Cinematic Zoom',
-      'Neon Glow Motion',
-      'Royal Parallax Wave',
-      'Smooth Studio Pan',
-    ];
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Magic AI Video Studio')),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: AppTheme.bgCardDark,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: AppTheme.neonPink.withValues(alpha: 0.5), width: 1.5),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(22),
-                    child: AnimatedBuilder(
-                      animation: _controller,
-                      builder: (context, child) {
-                        final t = _controller.value;
-                        double scale = 1.0 + (t * 0.16);
-                        double dx = 0;
-                        if (_activeStyle == 'Royal Parallax Wave') {
-                          dx = (t - 0.5) * 28;
-                        } else if (_activeStyle == 'Smooth Studio Pan') {
-                          dx = (t - 0.5) * 40;
-                          scale = 1.15;
-                        }
-
-                        return Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Transform.translate(
-                              offset: Offset(dx, 0),
-                              child: Transform.scale(
-                                scale: scale,
-                                child: Image.file(widget.imageFile, fit: BoxFit.cover),
-                              ),
-                            ),
-                            if (_activeStyle == 'Neon Glow Motion')
-                              Container(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      AppTheme.neonPurple.withValues(alpha: 0.25 * t),
-                                      AppTheme.neonPink.withValues(alpha: 0.25 * (1 - t)),
-                                    ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                ),
-                              ),
-                            Positioned(
-                              top: 14,
-                              left: 14,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.65),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.fiber_manual_record, color: AppTheme.errorRed, size: 12),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      'LIVE AI MOTION • $_activeStyle',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 42,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: styles.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final s = styles[index];
-                    final selected = s == _activeStyle;
-                    return ChoiceChip(
-                      label: Text(s),
-                      selected: selected,
-                      selectedColor: AppTheme.neonPink,
-                      backgroundColor: AppTheme.bgCardDark,
-                      labelStyle: TextStyle(
-                        color: selected ? Colors.white : AppTheme.textSecondary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                      ),
-                      onSelected: (_) => setState(() => _activeStyle = s),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: GradientButton(
-                      label: 'Save to Gallery',
-                      icon: Icons.download_rounded,
-                      onPressed: _saveToGallery,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Container(
-                    height: 54,
-                    width: 54,
-                    decoration: BoxDecoration(
-                      color: AppTheme.bgCardElevated,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppTheme.borderSubtle),
-                    ),
-                    child: IconButton(
-                      icon: const Icon(Icons.share_rounded, color: Colors.white),
-                      onPressed: () {
-                        Share.shareXFiles(
-                          [XFile(widget.imageFile.path)],
-                          text: 'Created with AI Photo Enhancer & Magic Video Studio 🎬✨',
-                        );
-                      },
-                    ),
-                  ),
-                ],
               ),
             ],
           ),
