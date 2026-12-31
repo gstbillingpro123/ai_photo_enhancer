@@ -17,7 +17,7 @@ class VideoTemplateModel {
   final String title;
   final String badge;
   final String subtitle;
-  final String previewImageUrl;
+  final String assetPath;
   final VideoParticleType particleType;
   final bool requiresTwoPhotos;
   final List<Color> fallbackGradient;
@@ -26,7 +26,7 @@ class VideoTemplateModel {
     required this.title,
     this.badge = '',
     required this.subtitle,
-    required this.previewImageUrl,
+    required this.assetPath,
     this.particleType = VideoParticleType.goldSparkles,
     this.requiresTwoPhotos = false,
     required this.fallbackGradient,
@@ -41,7 +41,7 @@ class AiVideosScreen extends StatefulWidget {
       title: 'Rose Moment 🌷',
       badge: 'HOT',
       subtitle: 'Upload two photos and bring your love story to life.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p2.jpg',
       particleType: VideoParticleType.rosePetals,
       requiresTwoPhotos: true,
       fallbackGradient: [Color(0xFFEC4899), Color(0xFF8B5CF6)],
@@ -50,7 +50,7 @@ class AiVideosScreen extends StatefulWidget {
       title: 'Spark Kiss ✨',
       badge: 'HOT',
       subtitle: 'As fireworks burst, our romantic moment shines.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p3.jpg',
       particleType: VideoParticleType.goldSparkles,
       requiresTwoPhotos: true,
       fallbackGradient: [Color(0xFF1E3A8A), Color(0xFFEC4899)],
@@ -58,8 +58,8 @@ class AiVideosScreen extends StatefulWidget {
     VideoTemplateModel(
       title: 'Vivaah 👰',
       badge: 'TOP',
-      subtitle: 'Royal Indian wedding portrait brought to life in 4K motion.',
-      previewImageUrl: 'https://unsplash.com',
+      subtitle: 'Royal wedding portrait brought to life in 4K motion.',
+      assetPath: 'assets/images/p4.jpg',
       particleType: VideoParticleType.rosePetals,
       requiresTwoPhotos: true,
       fallbackGradient: [Color(0xFF991B1B), Color(0xFFD97706)],
@@ -68,14 +68,14 @@ class AiVideosScreen extends StatefulWidget {
       title: 'Wild Ski 🏂',
       badge: 'NEW',
       subtitle: 'Surprise! Epic mountain snow adventure motion reel.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p5.jpg',
       particleType: VideoParticleType.snowFlakes,
       fallbackGradient: [Color(0xFF0284C7), Color(0xFF1E293B)],
     ),
     VideoTemplateModel(
       title: 'Wedding 👰',
       subtitle: 'Timeless bridal romance with floating golden lights.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p6.jpg',
       particleType: VideoParticleType.goldSparkles,
       requiresTwoPhotos: true,
       fallbackGradient: [Color(0xFF831843), Color(0xFF4C1D95)],
@@ -83,7 +83,7 @@ class AiVideosScreen extends StatefulWidget {
     VideoTemplateModel(
       title: 'Couple 💑',
       subtitle: 'Turn your favorite couple snapshot into a cinema reel.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p7.jpg',
       particleType: VideoParticleType.neonHearts,
       requiresTwoPhotos: true,
       fallbackGradient: [Color(0xFFBE185D), Color(0xFFF43F5E)],
@@ -91,56 +91,42 @@ class AiVideosScreen extends StatefulWidget {
     VideoTemplateModel(
       title: 'Mermaid 🧜‍♀️',
       subtitle: 'Ocean breeze & coastal dream motion portrait.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p8.jpg',
       particleType: VideoParticleType.goldSparkles,
       fallbackGradient: [Color(0xFF06B6D4), Color(0xFF3B82F6)],
     ),
     VideoTemplateModel(
       title: 'Revive 🎞️',
       subtitle: 'Bring cherished vintage family memories back to life.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p9.jpg',
       particleType: VideoParticleType.goldSparkles,
       fallbackGradient: [Color(0xFF78350F), Color(0xFFB45309)],
     ),
     VideoTemplateModel(
       title: 'Fairy Glow 🧚',
       subtitle: 'Golden sunlit aura and magical bokeh motion.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p10.jpg',
       particleType: VideoParticleType.goldSparkles,
       fallbackGradient: [Color(0xFFD97706), Color(0xFF92400E)],
     ),
     VideoTemplateModel(
       title: 'Wish 🎂',
       subtitle: 'Celebrate golden birthday moments with glowing sparkles.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p11.jpg',
       particleType: VideoParticleType.goldSparkles,
       fallbackGradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
     ),
     VideoTemplateModel(
-      title: 'Duck Dance 👧',
-      subtitle: 'Cute playful motion animation for kids & family.',
-      previewImageUrl: 'https://unsplash.com',
-      particleType: VideoParticleType.neonHearts,
-      fallbackGradient: [Color(0xFFEC4899), Color(0xFFF472B6)],
-    ),
-    VideoTemplateModel(
       title: 'Say Hi 👋',
       subtitle: 'Warm smiling greeting video from your favorite photo.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p12.jpg',
       particleType: VideoParticleType.goldSparkles,
       fallbackGradient: [Color(0xFF10B981), Color(0xFF059669)],
     ),
     VideoTemplateModel(
-      title: 'Puppy 🐶',
-      subtitle: 'Heartwarming sunny moments with your furry friend.',
-      previewImageUrl: 'https://unsplash.com',
-      particleType: VideoParticleType.neonHearts,
-      fallbackGradient: [Color(0xFF059669), Color(0xFF10B981)],
-    ),
-    VideoTemplateModel(
       title: 'Mr. Right 🥰',
       subtitle: 'Romantic sunset embrace with drifting rose petals.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p13.jpg',
       particleType: VideoParticleType.rosePetals,
       requiresTwoPhotos: true,
       fallbackGradient: [Color(0xFFDB2777), Color(0xFF9333EA)],
@@ -148,115 +134,58 @@ class AiVideosScreen extends StatefulWidget {
     VideoTemplateModel(
       title: 'Dream Girl 😘',
       subtitle: 'Soft cinematic portrait pan with dreamy light.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p14.jpg',
       particleType: VideoParticleType.neonHearts,
       fallbackGradient: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
     ),
     VideoTemplateModel(
       title: 'Victory Kiss 🥳',
       subtitle: 'Stadium celebration & championship glory reel.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p15.jpg',
       particleType: VideoParticleType.goldSparkles,
       fallbackGradient: [Color(0xFFEAB308), Color(0xFF16A34A)],
     ),
     VideoTemplateModel(
       title: 'Cleopatra 👑',
-      subtitle: 'Royal golden crown & desert queen transformation.',
-      previewImageUrl: 'https://unsplash.com',
+      subtitle: 'Royal golden crown & queen transformation.',
+      assetPath: 'assets/images/p16.jpg',
       particleType: VideoParticleType.goldSparkles,
       fallbackGradient: [Color(0xFFB45309), Color(0xFF78350F)],
     ),
     VideoTemplateModel(
-      title: 'Emoji Me 👋',
-      subtitle: 'Fun high-five & cheerful family motion clip.',
-      previewImageUrl: 'https://unsplash.com',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFF2563EB), Color(0xFF06B6D4)],
-    ),
-    VideoTemplateModel(
-      title: 'Cowgirl 🤠',
-      subtitle: 'Western studio spotlight & dramatic camera zoom.',
-      previewImageUrl: 'https://unsplash.com',
-      particleType: VideoParticleType.rosePetals,
-      fallbackGradient: [Color(0xFF7C2D12), Color(0xFF18181B)],
-    ),
-    VideoTemplateModel(
-      title: 'Skyfall 🦅',
-      subtitle: 'Sunset freedom & dramatic slow-motion pan.',
-      previewImageUrl: 'https://unsplash.com',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFFEA580C), Color(0xFF1E1B4B)],
-    ),
-    VideoTemplateModel(
-      title: 'Titan Rush 🦸',
-      subtitle: 'Action superhero city skyline motion effect.',
-      previewImageUrl: 'https://unsplash.com',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFF1E293B), Color(0xFFDC2626)],
-    ),
-    VideoTemplateModel(
       title: 'Luxury Car 🚘',
       subtitle: 'VIP supercar & executive lifestyle motion.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p17.jpg',
       particleType: VideoParticleType.goldSparkles,
       fallbackGradient: [Color(0xFF18181B), Color(0xFF3F3F46)],
     ),
     VideoTemplateModel(
       title: 'VIP Walk 😎',
       subtitle: 'Nightlife red-carpet paparazzi flash motion.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p18.jpg',
       particleType: VideoParticleType.goldSparkles,
       fallbackGradient: [Color(0xFF0F172A), Color(0xFF4F46E5)],
     ),
     VideoTemplateModel(
-      title: 'Rain Kiss 💏',
-      subtitle: 'Romantic evening rain & warm city bokeh.',
-      previewImageUrl: 'https://unsplash.com',
-      particleType: VideoParticleType.rosePetals,
-      requiresTwoPhotos: true,
-      fallbackGradient: [Color(0xFF312E81), Color(0xFFBE185D)],
-    ),
-    VideoTemplateModel(
       title: 'Sakura 🌸',
       subtitle: 'Drifting cherry blossom petals in spring breeze.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p19.jpg',
       particleType: VideoParticleType.rosePetals,
       fallbackGradient: [Color(0xFFF472B6), Color(0xFFEC4899)],
     ),
     VideoTemplateModel(
       title: 'Snow Run 🎿',
       subtitle: 'Winter wonderland snowstorm motion adventure.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p20.jpg',
       particleType: VideoParticleType.snowFlakes,
       fallbackGradient: [Color(0xFF0369A1), Color(0xFF1E3A8A)],
     ),
     VideoTemplateModel(
-      title: 'Frost Wolf 🐺',
-      subtitle: 'Northern lights & mystical winter companion.',
-      previewImageUrl: 'https://unsplash.com',
-      particleType: VideoParticleType.snowFlakes,
-      fallbackGradient: [Color(0xFF0F172A), Color(0xFF06B6D4)],
-    ),
-    VideoTemplateModel(
       title: 'Champion 🏆',
       subtitle: 'Golden trophy & stadium spotlight victory.',
-      previewImageUrl: 'https://unsplash.com',
+      assetPath: 'assets/images/p21.jpg',
       particleType: VideoParticleType.goldSparkles,
       fallbackGradient: [Color(0xFFB45309), Color(0xFF111827)],
-    ),
-    VideoTemplateModel(
-      title: 'Private Jet 🛩️',
-      subtitle: 'First-class luxury travel motion showcase.',
-      previewImageUrl: 'https://unsplash.com',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFF334155), Color(0xFF0F172A)],
-    ),
-    VideoTemplateModel(
-      title: 'Beach Trip 🏝️',
-      subtitle: 'Tropical paradise waves & golden hour glow.',
-      previewImageUrl: 'https://unsplash.com',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFF0284C7), Color(0xFFF59E0B)],
     ),
   ];
 
@@ -386,8 +315,8 @@ class _AiVideosScreenState extends State<AiVideosScreen> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.network(
-                      item.previewImageUrl,
+                    Image.asset(
+                      item.assetPath,
                       fit: BoxFit.cover,
                       alignment: Alignment.topCenter,
                       errorBuilder: (_, __, ___) => Container(
@@ -561,8 +490,8 @@ class _VideoTemplatePreviewScreenState extends State<VideoTemplatePreviewScreen>
                                 offset: Offset(dx, 0),
                                 child: Transform.scale(
                                   scale: scale,
-                                  child: Image.network(
-                                    widget.template.previewImageUrl,
+                                  child: Image.asset(
+                                    widget.template.assetPath,
                                     fit: BoxFit.cover,
                                     alignment: Alignment.topCenter,
                                     errorBuilder: (_, __, ___) => Container(
@@ -755,7 +684,6 @@ class _GeneratedAiVideoResultScreenState
                       final scale = 1.08 + (wave * 0.09);
                       final dx = wave * 16;
 
-                      // Smooth cross-fade opacity if user uploaded 2 photos
                       final double secondOpacity = widget.secondaryImage == null
                           ? 0.0
                           : ((sin((t - 0.25) * 2 * pi) + 1) / 2).clamp(0.0, 1.0);
@@ -860,7 +788,6 @@ class _GeneratedAiVideoResultScreenState
   }
 }
 
-// 60FPS Floating Cinema Particle Engine (Rose Petals, Gold Bokeh, Snowflakes, Neon Hearts)
 class _CinemaParticlePainter extends CustomPainter {
   final double progress;
   final VideoParticleType type;
