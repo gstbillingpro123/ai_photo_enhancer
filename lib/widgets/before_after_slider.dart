@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:image/image.dart' as img;
 import '../config/app_theme.dart';
 
 class BeforeAfterSlider extends StatefulWidget {
@@ -15,7 +13,7 @@ class BeforeAfterSlider extends StatefulWidget {
     super.key,
     this.beforeFile,
     this.afterFile,
-    this.height = 340,
+    this.height = 240,
     this.autoAnimateDemo = false,
   });
 
@@ -24,30 +22,27 @@ class BeforeAfterSlider extends StatefulWidget {
 }
 
 class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
-  double _splitPosition = 0.5;
+  double _splitPosition = 0.52;
   bool _userDragging = false;
   bool _movingRight = true;
   Timer? _demoTimer;
 
-  static Uint8List? _cachedDemoBefore;
-  static Uint8List? _cachedDemoAfter;
+  static const String _demoPortraitUrl =
+      'https://unsplash.com';
 
   @override
   void initState() {
     super.initState();
-    if (widget.beforeFile == null && widget.afterFile == null) {
-      _generateRealisticPortraitDemo();
-    }
     if (widget.autoAnimateDemo) {
       _demoTimer = Timer.periodic(const Duration(milliseconds: 35), (_) {
         if (!mounted || _userDragging) return;
         setState(() {
           if (_movingRight) {
-            _splitPosition += 0.008;
-            if (_splitPosition >= 0.82) _movingRight = false;
+            _splitPosition += 0.007;
+            if (_splitPosition >= 0.80) _movingRight = false;
           } else {
-            _splitPosition -= 0.008;
-            if (_splitPosition <= 0.18) _movingRight = true;
+            _splitPosition -= 0.007;
+            if (_splitPosition <= 0.20) _movingRight = true;
           }
         });
       });
@@ -60,78 +55,10 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
     super.dispose();
   }
 
-  void _generateRealisticPortraitDemo() {
-    if (_cachedDemoBefore != null && _cachedDemoAfter != null) return;
-
-    const int w = 480;
-    const int h = 320;
-    final hd = img.Image(width: w, height: h);
-
-    for (int y = 0; y < h; y++) {
-      for (int x = 0; x < w; x++) {
-        final nx = (x - w / 2) / (w / 2);
-        final ny = (y - h / 2) / (h / 2);
-        final dist = nx * nx + ny * ny;
-
-        int r = (34 + (1 - dist.clamp(0.0, 1.0)) * 75 + (nx > 0 ? 45 : 0)).round().clamp(0, 255);
-        int g = (18 + (1 - dist.clamp(0.0, 1.0)) * 28).round().clamp(0, 255);
-        int b = (68 + (1 - dist.clamp(0.0, 1.0)) * 125).round().clamp(0, 255);
-
-        final shoulderDist = (nx * nx) / 0.42 + ((ny - 0.95) * (ny - 0.95)) / 0.35;
-        if (shoulderDist < 1.0 && ny > 0.35) {
-          r = 28;
-          g = 32;
-          b = 48;
-        }
-
-        if (nx.abs() < 0.13 && ny > 0.15 && ny < 0.55) {
-          r = 212;
-          g = 158;
-          b = 128;
-        }
-
-        final faceDist = (nx * nx) / 0.085 + ((ny + 0.08) * (ny + 0.08)) / 0.19;
-        if (faceDist < 1.0) {
-          final shade = (1.0 - faceDist * 0.25);
-          r = (242 * shade).round().clamp(0, 255);
-          g = (188 * shade).round().clamp(0, 255);
-          b = (156 * shade).round().clamp(0, 255);
-        }
-
-        final hairDist = (nx * nx) / 0.105 + ((ny + 0.24) * (ny + 0.24)) / 0.16;
-        if (hairDist < 1.0 && ny < -0.06) {
-          r = 22;
-          g = 20;
-          b = 30;
-        }
-
-        final leftEye = ((nx + 0.11) * (nx + 0.11)) / 0.0022 + ((ny + 0.11) * (ny + 0.11)) / 0.0014;
-        final rightEye = ((nx - 0.11) * (nx - 0.11)) / 0.0022 + ((ny + 0.11) * (ny + 0.11)) / 0.0014;
-        if (leftEye < 1.0 || rightEye < 1.0) {
-          r = 25;
-          g = 25;
-          b = 35;
-        }
-
-        if (nx.abs() < 0.09 && (ny - 0.09).abs() < 0.015) {
-          r = 195;
-          g = 95;
-          b = 105;
-        }
-
-        hd.setPixelRgba(x, y, r, g, b, 255);
-      }
-    }
-
-    final sharpHd = img.adjustColor(hd, contrast: 1.18, saturation: 1.22);
-    final blurryLowRes = img.gaussianBlur(img.grayscale(img.Image.from(hd)), radius: 7);
-
-    _cachedDemoAfter = Uint8List.fromList(img.encodePng(sharpHd));
-    _cachedDemoBefore = Uint8List.fromList(img.encodePng(blurryLowRes));
-  }
-
   @override
   Widget build(BuildContext context) {
+    final isDemoMode = widget.beforeFile == null && widget.afterFile == null;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -156,21 +83,11 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
             width: width,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: AppTheme.neonPurple.withValues(alpha: 0.45),
-                width: 1.5,
-              ),
+              border: Border.all(color: Colors.white12, width: 1.2),
               color: AppTheme.bgCardDark,
-              boxShadow: [
-                BoxShadow(
-                  color: AppTheme.neonPurple.withValues(alpha: 0.22),
-                  blurRadius: 28,
-                  offset: const Offset(0, 10),
-                ),
-              ],
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(23),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -179,72 +96,88 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                     clipper: _LeftHalfClipper(widthFactor: _splitPosition),
                     child: _buildBeforeLayer(),
                   ),
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    child: _buildTag('BEFORE • BLUR', Colors.black.withValues(alpha: 0.72)),
-                  ),
-                  Positioned(
-                    top: 12,
-                    right: 12,
-                    child: _buildTag('AFTER • 4K AI', AppTheme.neonPink.withValues(alpha: 0.92)),
-                  ),
-                  if (widget.beforeFile == null)
+
+                  if (isDemoMode)
                     Positioned(
-                      bottom: 10,
                       left: 0,
                       right: 0,
-                      child: Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.65),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: Colors.white12),
+                      bottom: 0,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(16, 28, 16, 14),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.85),
+                            ],
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
                           ),
-                          child: const Text(
-                            'Slide to Compare AI Restoration',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                        ),
+                        child: const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'AI Photo Studio',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 21,
+                                fontWeight: FontWeight.w900,
+                              ),
                             ),
-                          ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Explore every 4K HD style of you',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
+
+                  if (!isDemoMode) ...[
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      child: _buildTag('BEFORE', Colors.black.withValues(alpha: 0.68)),
+                    ),
+                    Positioned(
+                      top: 12,
+                      right: 12,
+                      child: _buildTag('AFTER • 4K AI', AppTheme.neonPink.withValues(alpha: 0.9)),
+                    ),
+                  ],
+
                   Positioned(
-                    left: dividerX - 1.5,
+                    left: dividerX - 1,
                     top: 0,
                     bottom: 0,
                     child: Container(
-                      width: 3,
-                      decoration: const BoxDecoration(
-                        gradient: AppTheme.verticalGradient,
-                      ),
+                      width: 2,
+                      color: Colors.white.withValues(alpha: 0.9),
                     ),
                   ),
+
                   Positioned(
-                    left: dividerX - 21,
-                    top: (widget.height / 2) - 21,
+                    left: dividerX - 18,
+                    top: (widget.height / 2) - 18,
                     child: Container(
-                      width: 42,
-                      height: 42,
+                      width: 36,
+                      height: 36,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: AppTheme.primaryGradient,
-                        border: Border.all(color: Colors.white, width: 2.2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.neonPink.withValues(alpha: 0.55),
-                            blurRadius: 14,
-                          ),
-                        ],
+                        color: Colors.black.withValues(alpha: 0.65),
+                        border: Border.all(color: Colors.white, width: 1.8),
                       ),
                       child: const Icon(
                         Icons.compare_arrows_rounded,
                         color: Colors.white,
-                        size: 22,
+                        size: 20,
                       ),
                     ),
                   ),
@@ -264,10 +197,20 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
         child: Image.file(widget.beforeFile!, fit: BoxFit.contain),
       );
     }
-    if (_cachedDemoBefore != null) {
-      return Image.memory(_cachedDemoBefore!, fit: BoxFit.cover, gaplessPlayback: true);
-    }
-    return Container(color: const Color(0xFF232526));
+    return ColorFiltered(
+      colorFilter: const ColorFilter.matrix(<double>[
+        0.33, 0.59, 0.11, 0, 0,
+        0.33, 0.59, 0.11, 0, 0,
+        0.33, 0.59, 0.11, 0, 0,
+        0, 0, 0, 1, 0,
+      ]),
+      child: Image.network(
+        _demoPortraitUrl,
+        fit: BoxFit.cover,
+        alignment: Alignment.topCenter,
+        errorBuilder: (_, __, ___) => Container(color: const Color(0xFF27272A)),
+      ),
+    );
   }
 
   Widget _buildAfterLayer() {
@@ -277,10 +220,14 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
         child: Image.file(widget.afterFile!, fit: BoxFit.contain),
       );
     }
-    if (_cachedDemoAfter != null) {
-      return Image.memory(_cachedDemoAfter!, fit: BoxFit.cover, gaplessPlayback: true);
-    }
-    return Container(color: const Color(0xFF2E1065));
+    return Image.network(
+      _demoPortraitUrl,
+      fit: BoxFit.cover,
+      alignment: Alignment.topCenter,
+      errorBuilder: (_, __, ___) => Container(
+        decoration: const BoxDecoration(gradient: AppTheme.primaryGradient),
+      ),
+    );
   }
 
   Widget _buildTag(String text, Color bg) {
@@ -297,7 +244,6 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
           color: Colors.white,
           fontSize: 10.5,
           fontWeight: FontWeight.w800,
-          letterSpacing: 0.5,
         ),
       ),
     );
