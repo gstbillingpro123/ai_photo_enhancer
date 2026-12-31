@@ -3,6 +3,7 @@ import '../config/app_theme.dart';
 import '../widgets/ad_banner_widget.dart';
 import 'ai_filters_screen.dart';
 import 'ai_portraits_screen.dart';
+import 'ai_videos_screen.dart';
 import 'home_screen.dart';
 import 'my_creations_screen.dart';
 import 'profile_screen.dart';
@@ -21,6 +22,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     HomeScreen(),
     AiFiltersScreen(),
     AiPortraitsScreen(),
+    AiVideosScreen(),
     MyCreationsScreen(),
     ProfileScreen(),
   ];
@@ -48,11 +50,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               onTap: (index) => setState(() => _currentIndex = index),
               backgroundColor: AppTheme.bgCardDark,
               type: BottomNavigationBarType.fixed,
-              selectedItemColor: AppTheme.neonPink,
+              selectedItemColor: Colors.white,
               unselectedItemColor: AppTheme.textMuted,
-              selectedFontSize: 11.5,
-              unselectedFontSize: 11,
-              selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
+              selectedFontSize: 10.5,
+              unselectedFontSize: 10,
+              selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w800),
               items: const [
                 BottomNavigationBarItem(
                   icon: Icon(Icons.home_outlined),
@@ -60,8 +62,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   label: 'Home',
                 ),
                 BottomNavigationBarItem(
-                  icon: Icon(Icons.auto_fix_normal_outlined),
-                  activeIcon: Icon(Icons.auto_fix_high_rounded),
+                  icon: Icon(Icons.science_outlined),
+                  activeIcon: Icon(Icons.science_rounded),
                   label: 'AI Filters',
                 ),
                 BottomNavigationBarItem(
@@ -70,9 +72,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   label: 'AI Portraits',
                 ),
                 BottomNavigationBarItem(
+                  icon: Icon(Icons.video_library_outlined),
+                  activeIcon: Icon(Icons.video_library_rounded),
+                  label: 'AI Videos',
+                ),
+                BottomNavigationBarItem(
                   icon: Icon(Icons.photo_library_outlined),
                   activeIcon: Icon(Icons.photo_library_rounded),
-                  label: 'My Creations',
+                  label: 'Creations',
                 ),
                 BottomNavigationBarItem(
                   icon: Icon(Icons.settings_outlined),
