@@ -27,9 +27,6 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
   bool _movingRight = true;
   Timer? _demoTimer;
 
-  static const String _demoPortraitUrl =
-      'https://unsplash.com';
-
   @override
   void initState() {
     super.initState();
@@ -96,7 +93,6 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                     clipper: _LeftHalfClipper(widthFactor: _splitPosition),
                     child: _buildBeforeLayer(),
                   ),
-
                   if (isDemoMode)
                     Positioned(
                       left: 0,
@@ -119,16 +115,16 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'AI Photo Studio',
+                              'Enhance',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 21,
+                                fontSize: 22,
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
                             SizedBox(height: 2),
                             Text(
-                              'Explore every 4K HD style of you',
+                              'Improve photo quality to 4K HD',
                               style: TextStyle(
                                 color: Colors.white70,
                                 fontSize: 12.5,
@@ -139,7 +135,6 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                         ),
                       ),
                     ),
-
                   if (!isDemoMode) ...[
                     Positioned(
                       top: 12,
@@ -152,7 +147,6 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                       child: _buildTag('AFTER • 4K AI', AppTheme.neonPink.withValues(alpha: 0.9)),
                     ),
                   ],
-
                   Positioned(
                     left: dividerX - 1,
                     top: 0,
@@ -162,7 +156,6 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                       color: Colors.white.withValues(alpha: 0.9),
                     ),
                   ),
-
                   Positioned(
                     left: dividerX - 18,
                     top: (widget.height / 2) - 18,
@@ -204,8 +197,8 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
         0.33, 0.59, 0.11, 0, 0,
         0, 0, 0, 1, 0,
       ]),
-      child: Image.network(
-        _demoPortraitUrl,
+      child: Image.asset(
+        'assets/images/p1.jpg',
         fit: BoxFit.cover,
         alignment: Alignment.topCenter,
         errorBuilder: (_, __, ___) => Container(color: const Color(0xFF27272A)),
@@ -220,8 +213,8 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
         child: Image.file(widget.afterFile!, fit: BoxFit.contain),
       );
     }
-    return Image.network(
-      _demoPortraitUrl,
+    return Image.asset(
+      'assets/images/p1.jpg',
       fit: BoxFit.cover,
       alignment: Alignment.topCenter,
       errorBuilder: (_, __, ___) => Container(
