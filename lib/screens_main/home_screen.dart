@@ -18,20 +18,22 @@ import '../widgets/offer_timer_pill.dart';
 class _StylePreset {
   final String title;
   final String badge;
+  final String imageUrl;
   final AiToolType? tool;
   final String? videoMotionType;
-  final List<Color> gradient;
-  final IconData icon;
+  final List<Color> fallbackGradient;
   final bool isPolaroidFrame;
+  final bool showSplitEffect;
 
   const _StylePreset({
     required this.title,
     required this.badge,
+    required this.imageUrl,
     this.tool,
     this.videoMotionType,
-    required this.gradient,
-    required this.icon,
+    required this.fallbackGradient,
     this.isPolaroidFrame = false,
+    this.showSplitEffect = false,
   });
 }
 
@@ -80,32 +82,36 @@ class _HomeScreenState extends State<HomeScreen> {
           heading: 'Magic Videos 🎬',
           items: [
             _StylePreset(
-              title: '3D Zoom Star',
+              title: 'Festive Star ✨',
               badge: 'HOT',
+              imageUrl:
+                  'https://unsplash.com',
               videoMotionType: '3D Cinematic Zoom',
-              gradient: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
-              icon: Icons.movie_creation_rounded,
+              fallbackGradient: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
             ),
             _StylePreset(
-              title: 'Neon Storm',
+              title: 'Glam Storm 💃',
               badge: 'AI',
+              imageUrl:
+                  'https://unsplash.com',
               videoMotionType: 'Neon Glow Motion',
-              gradient: [Color(0xFF06B6D4), Color(0xFF3B82F6)],
-              icon: Icons.auto_awesome_motion,
+              fallbackGradient: [Color(0xFF06B6D4), Color(0xFF3B82F6)],
             ),
             _StylePreset(
-              title: 'Royal Swing',
+              title: 'Royal Swing 🌹',
               badge: 'NEW',
+              imageUrl:
+                  'https://unsplash.com',
               videoMotionType: 'Royal Parallax Wave',
-              gradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
-              icon: Icons.slow_motion_video_rounded,
+              fallbackGradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
             ),
             _StylePreset(
               title: 'Portrait Live',
               badge: 'HD',
+              imageUrl:
+                  'https://unsplash.com',
               videoMotionType: 'Smooth Studio Pan',
-              gradient: [Color(0xFF10B981), Color(0xFF059669)],
-              icon: Icons.video_camera_front_rounded,
+              fallbackGradient: [Color(0xFF10B981), Color(0xFF059669)],
             ),
           ],
         ),
@@ -113,32 +119,69 @@ class _HomeScreenState extends State<HomeScreen> {
           heading: 'Popular 🔥',
           items: [
             _StylePreset(
-              title: 'Passport ID Pro',
+              title: '4K Split Fix',
               badge: 'HOT',
-              tool: AiToolType.passportPhoto,
-              gradient: [Color(0xFF2563EB), Color(0xFF06B6D4)],
-              icon: Icons.badge_rounded,
+              imageUrl:
+                  'https://unsplash.com',
+              tool: AiToolType.enhance,
+              fallbackGradient: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
+              showSplitEffect: true,
             ),
             _StylePreset(
-              title: '3D Cartoon AI',
+              title: 'Glam Portrait',
               badge: 'PRO',
+              imageUrl:
+                  'https://unsplash.com',
+              tool: AiToolType.beautify,
+              fallbackGradient: [Color(0xFFEC4899), Color(0xFF8B5CF6)],
+              showSplitEffect: true,
+            ),
+            _StylePreset(
+              title: '3D Cartoon Art',
+              badge: 'AI',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.aiArt,
-              gradient: [Color(0xFFEC4899), Color(0xFF8B5CF6)],
-              icon: Icons.face_retouching_natural,
+              fallbackGradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
+              showSplitEffect: true,
             ),
             _StylePreset(
-              title: 'Pencil Sketch',
-              badge: 'NEW',
-              tool: AiToolType.pencilSketch,
-              gradient: [Color(0xFF475569), Color(0xFF1E293B)],
-              icon: Icons.draw_rounded,
+              title: 'Passport ID Pro',
+              badge: 'ID',
+              imageUrl:
+                  'https://unsplash.com',
+              tool: AiToolType.passportPhoto,
+              fallbackGradient: [Color(0xFF2563EB), Color(0xFF06B6D4)],
+            ),
+          ],
+        ),
+        _CategoryGroup(
+          heading: 'Trending 🔥',
+          items: [
+            _StylePreset(
+              title: 'Winter Fur Luxe',
+              badge: 'TREND',
+              imageUrl:
+                  'https://unsplash.com',
+              tool: AiToolType.improveClarity,
+              fallbackGradient: [Color(0xFF1E3A8A), Color(0xFF38BDF8)],
             ),
             _StylePreset(
-              title: 'Insta 1:1 Fit',
-              badge: 'HD',
-              tool: AiToolType.socialResize,
-              gradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
-              icon: Icons.aspect_ratio_rounded,
+              title: 'Studio Gentleman',
+              badge: 'TOP',
+              imageUrl:
+                  'https://unsplash.com',
+              tool: AiToolType.aiRetouch,
+              fallbackGradient: [Color(0xFF334155), Color(0xFF09090B)],
+            ),
+            _StylePreset(
+              title: 'Couple Story',
+              badge: 'SNAP',
+              imageUrl:
+                  'https://unsplash.com',
+              tool: AiToolType.colorize,
+              fallbackGradient: [Color(0xFF831843), Color(0xFF4C1D95)],
+              isPolaroidFrame: true,
             ),
           ],
         ),
@@ -148,23 +191,26 @@ class _HomeScreenState extends State<HomeScreen> {
             _StylePreset(
               title: '90s Anime',
               badge: 'RETRO',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.aiArt,
-              gradient: [Color(0xFFF43F5E), Color(0xFFFB923C)],
-              icon: Icons.auto_awesome,
+              fallbackGradient: [Color(0xFFF43F5E), Color(0xFFFB923C)],
             ),
             _StylePreset(
               title: 'Clay 3D Art',
               badge: 'HOT',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.beautify,
-              gradient: [Color(0xFFD97706), Color(0xFF78350F)],
-              icon: Icons.emoji_emotions_rounded,
+              fallbackGradient: [Color(0xFFD97706), Color(0xFF78350F)],
             ),
             _StylePreset(
               title: 'Glam Doll',
               badge: 'PINK',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.aiRetouch,
-              gradient: [Color(0xFFEC4899), Color(0xFFF472B6)],
-              icon: Icons.favorite_rounded,
+              fallbackGradient: [Color(0xFFEC4899), Color(0xFFF472B6)],
             ),
           ],
         ),
@@ -174,23 +220,26 @@ class _HomeScreenState extends State<HomeScreen> {
             _StylePreset(
               title: 'Kimono Art',
               badge: 'ART',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.aiArt,
-              gradient: [Color(0xFFB45309), Color(0xFF7C2D12)],
-              icon: Icons.palette_rounded,
+              fallbackGradient: [Color(0xFFB45309), Color(0xFF7C2D12)],
             ),
             _StylePreset(
               title: 'Beach Glow',
               badge: 'SUN',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.colorize,
-              gradient: [Color(0xFF0284C7), Color(0xFFF59E0B)],
-              icon: Icons.wb_sunny_rounded,
+              fallbackGradient: [Color(0xFF0284C7), Color(0xFFF59E0B)],
             ),
             _StylePreset(
               title: 'Spectre Ink',
               badge: 'DARK',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.pencilSketch,
-              gradient: [Color(0xFF312E81), Color(0xFF1E1B4B)],
-              icon: Icons.brush_rounded,
+              fallbackGradient: [Color(0xFF312E81), Color(0xFF1E1B4B)],
             ),
           ],
         ),
@@ -200,23 +249,26 @@ class _HomeScreenState extends State<HomeScreen> {
             _StylePreset(
               title: 'Winter Snow',
               badge: '❄️',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.improveClarity,
-              gradient: [Color(0xFF1E3A8A), Color(0xFF38BDF8)],
-              icon: Icons.ac_unit_rounded,
+              fallbackGradient: [Color(0xFF1E3A8A), Color(0xFF38BDF8)],
             ),
             _StylePreset(
               title: 'New Year Gold',
               badge: '2027',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.aiEditor,
-              gradient: [Color(0xFFD97706), Color(0xFF111827)],
-              icon: Icons.celebration_rounded,
+              fallbackGradient: [Color(0xFFD97706), Color(0xFF111827)],
             ),
             _StylePreset(
               title: 'Adventure Hero',
               badge: 'EPIC',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.enhance,
-              gradient: [Color(0xFF7C3AED), Color(0xFF3B82F6)],
-              icon: Icons.explore_rounded,
+              fallbackGradient: [Color(0xFF7C3AED), Color(0xFF3B82F6)],
             ),
           ],
         ),
@@ -226,25 +278,28 @@ class _HomeScreenState extends State<HomeScreen> {
             _StylePreset(
               title: 'Memory Frame',
               badge: 'SNAP',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.aiRestore,
-              gradient: [Color(0xFF991B1B), Color(0xFFB45309)],
-              icon: Icons.camera_alt_rounded,
+              fallbackGradient: [Color(0xFF991B1B), Color(0xFFB45309)],
               isPolaroidFrame: true,
             ),
             _StylePreset(
-              title: 'Couple Story',
+              title: 'Festive Pair',
               badge: 'LOVE',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.beautify,
-              gradient: [Color(0xFF831843), Color(0xFF4C1D95)],
-              icon: Icons.favorite_border_rounded,
+              fallbackGradient: [Color(0xFF831843), Color(0xFF4C1D95)],
               isPolaroidFrame: true,
             ),
             _StylePreset(
               title: 'Birthday Wish',
               badge: '🎂',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.colorize,
-              gradient: [Color(0xFF047857), Color(0xFF065F46)],
-              icon: Icons.cake_rounded,
+              fallbackGradient: [Color(0xFF047857), Color(0xFF065F46)],
               isPolaroidFrame: true,
             ),
           ],
@@ -253,25 +308,28 @@ class _HomeScreenState extends State<HomeScreen> {
           heading: 'Fantasy & Anime World 🦄',
           items: [
             _StylePreset(
-              title: 'Butterfly Fairy',
+              title: 'Sun-Kissed',
               badge: 'MAGIC',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.aiArt,
-              gradient: [Color(0xFF10B981), Color(0xFFF59E0B)],
-              icon: Icons.flutter_dash_rounded,
+              fallbackGradient: [Color(0xFF10B981), Color(0xFFF59E0B)],
             ),
             _StylePreset(
-              title: 'Mini Me 3D',
-              badge: 'CUTE',
-              tool: AiToolType.aiArt,
-              gradient: [Color(0xFF6366F1), Color(0xFFEC4899)],
-              icon: Icons.child_care_rounded,
+              title: 'Flash Film',
+              badge: 'GLOW',
+              imageUrl:
+                  'https://unsplash.com',
+              tool: AiToolType.aiRetouch,
+              fallbackGradient: [Color(0xFF6366F1), Color(0xFFEC4899)],
             ),
             _StylePreset(
               title: 'Royal Wedding',
               badge: 'VIP',
-              tool: AiToolType.aiRetouch,
-              gradient: [Color(0xFFBE185D), Color(0xFFF43F5E)],
-              icon: Icons.diamond_rounded,
+              imageUrl:
+                  'https://unsplash.com',
+              tool: AiToolType.beautify,
+              fallbackGradient: [Color(0xFFBE185D), Color(0xFFF43F5E)],
             ),
           ],
         ),
@@ -281,30 +339,34 @@ class _HomeScreenState extends State<HomeScreen> {
             _StylePreset(
               title: 'Golden Field',
               badge: 'AUTUMN',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.colorize,
-              gradient: [Color(0xFFB45309), Color(0xFF92400E)],
-              icon: Icons.park_rounded,
+              fallbackGradient: [Color(0xFFB45309), Color(0xFF92400E)],
             ),
             _StylePreset(
               title: 'Black & White',
               badge: 'MONO',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.aiEditor,
-              gradient: [Color(0xFF334155), Color(0xFF09090B)],
-              icon: Icons.contrast_rounded,
+              fallbackGradient: [Color(0xFF334155), Color(0xFF09090B)],
             ),
             _StylePreset(
               title: "'90s Yearbook",
               badge: '90s',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.aiRestore,
-              gradient: [Color(0xFF1D4ED8), Color(0xFF9333EA)],
-              icon: Icons.school_rounded,
+              fallbackGradient: [Color(0xFF1D4ED8), Color(0xFF9333EA)],
             ),
             _StylePreset(
               title: 'Fashion Elite',
               badge: 'PRO',
+              imageUrl:
+                  'https://unsplash.com',
               tool: AiToolType.improveClarity,
-              gradient: [Color(0xFF18181B), Color(0xFF3F3F46)],
-              icon: Icons.checkroom_rounded,
+              fallbackGradient: [Color(0xFF18181B), Color(0xFF3F3F46)],
             ),
           ],
         ),
@@ -520,7 +582,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisCount: 2,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
-                childAspectRatio: 1.15,
+                childAspectRatio: 0.85,
               ),
               itemBuilder: (_, idx) {
                 final item = items[idx];
@@ -588,13 +650,13 @@ class _HomeScreenState extends State<HomeScreen> {
       {'label': 'AI Retouch', 'icon': Icons.face_retouching_natural, 'tool': AiToolType.aiRetouch, 'badge': 'Hot'},
       {'label': 'Clarity', 'icon': Icons.hd_outlined, 'tool': AiToolType.improveClarity, 'badge': ''},
       {'label': 'AI Videos', 'icon': Icons.movie_filter_rounded, 'isVideo': true, 'badge': 'Hot'},
+      {'label': 'BG Remove', 'icon': Icons.layers_clear_rounded, 'tool': AiToolType.bgRemove, 'badge': 'AI'},
       {'label': 'Passport ID', 'icon': Icons.badge_rounded, 'tool': AiToolType.passportPhoto, 'badge': 'Pro'},
-      {'label': 'Social Fit', 'icon': Icons.aspect_ratio_rounded, 'tool': AiToolType.socialResize, 'badge': ''},
       {'label': 'AI Restore', 'icon': Icons.history_edu_rounded, 'tool': AiToolType.aiRestore, 'badge': ''},
       {'label': 'Colorize', 'icon': Icons.palette_outlined, 'tool': AiToolType.colorize, 'badge': ''},
       {'label': 'Descratch', 'icon': Icons.auto_fix_high_rounded, 'tool': AiToolType.descratch, 'badge': ''},
       {'label': 'AI Editor', 'icon': Icons.tune_rounded, 'tool': AiToolType.aiEditor, 'badge': 'New'},
-      {'label': 'Sketch Art', 'icon': Icons.draw_rounded, 'tool': AiToolType.pencilSketch, 'badge': ''},
+      {'label': 'AI Art', 'icon': Icons.brush_rounded, 'tool': AiToolType.aiArt, 'badge': ''},
     ];
 
     return Scaffold(
@@ -619,7 +681,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Top Header with 50% OFF Timer Pill
+              // 1. Top Luxury Header
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -676,11 +738,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           Icon(Icons.diamond_rounded, color: Colors.white, size: 15),
                           SizedBox(width: 4),
                           Text(
-                            'PRO VIP',
+                            'PRO',
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                         ],
@@ -688,39 +750,72 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
-
-              // 2. Hero Before/After Interactive Split Slider
-              const BeforeAfterSlider(height: 220, autoAnimateDemo: true),
               const SizedBox(height: 14),
 
-              // 3. Two Big Action Buttons: Enhance & BG Remove
+              // 2. Real Portrait Before/After Split Showcase Banner
+              const BeforeAfterSlider(height: 235, autoAnimateDemo: true),
+              const SizedBox(height: 14),
+
+              // 3. UpFoto-Style White "Enhance" Button & Dark "Beautify" Button
               Row(
                 children: [
                   Expanded(
-                    child: GradientButton(
-                      label: 'Enhance HD',
-                      icon: Icons.auto_awesome,
-                      height: 48,
-                      colors: const [AppTheme.neonPurple, AppTheme.neonPink],
-                      onPressed: () => _showSourceSelector(AiToolType.enhance),
+                    child: SizedBox(
+                      height: 54,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: Colors.black,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          elevation: 0,
+                        ),
+                        onPressed: () => _showSourceSelector(AiToolType.enhance),
+                        icon: const Icon(Icons.auto_awesome, color: Colors.black, size: 22),
+                        label: const Text(
+                          'Enhance',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.black,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: GradientButton(
-                      label: 'BG Remove',
-                      icon: Icons.layers_clear_rounded,
-                      height: 48,
-                      colors: const [AppTheme.neonCyan, Color(0xFF3B82F6)],
-                      onPressed: () => _showSourceSelector(AiToolType.bgRemove),
+                    child: SizedBox(
+                      height: 54,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.bgCardElevated,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            side: const BorderSide(color: AppTheme.borderSubtle),
+                          ),
+                          elevation: 0,
+                        ),
+                        onPressed: () => _showSourceSelector(AiToolType.beautify),
+                        icon: const Icon(Icons.face_retouching_natural, color: Colors.white, size: 22),
+                        label: const Text(
+                          'Beautify',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 18),
 
-              // 4. Upfoto-style 2-Row Compact 10-Icon Grid
+              // 4. 2-Row Compact 10-Icon Grid
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -801,66 +896,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 },
               ),
-              const SizedBox(height: 20),
-
-              // 5. Featured AI Restore Banner Card ("Try now" Pill)
-              GestureDetector(
-                onTap: () => _showSourceSelector(AiToolType.aiRestore),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF27272A), Color(0xFF4C1D95)],
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                    ),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppTheme.neonPurple.withValues(alpha: 0.45)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'AI Restore 🎞️',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              'Revive your cherished old memories',
-                              style: TextStyle(color: Colors.white70, fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Text(
-                          'Try now',
-                          style: TextStyle(
-                            color: Colors.black,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
               const SizedBox(height: 22),
 
-              // 6. Render All 8 Rich Scrollable Photo Categories
+              // 5. Render All 9 Real-Photo Portrait Categories
               ..._allCategories.map((cat) {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 22),
@@ -873,7 +911,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 12),
                       SizedBox(
-                        height: 162,
+                        height: 176,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: cat.items.length,
@@ -882,7 +920,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             final preset = cat.items[index];
                             return _buildPresetCard(
                               preset,
-                              width: 122,
+                              width: 126,
                               onTap: () {
                                 if (preset.videoMotionType != null) {
                                   _launchMagicVideoStudio(preset.videoMotionType!);
@@ -959,37 +997,56 @@ class _HomeScreenState extends State<HomeScreen> {
         width: width,
         padding: preset.isPolaroidFrame ? const EdgeInsets.fromLTRB(7, 7, 7, 22) : EdgeInsets.zero,
         decoration: BoxDecoration(
-          color: preset.isPolaroidFrame ? Colors.white : null,
-          gradient: preset.isPolaroidFrame
-              ? null
-              : LinearGradient(
-                  colors: preset.gradient,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+          color: preset.isPolaroidFrame ? Colors.white : AppTheme.bgCardDark,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: Colors.white12),
         ),
-        child: Container(
-          decoration: preset.isPolaroidFrame
-              ? BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: preset.gradient,
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                )
-              : null,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(preset.isPolaroidFrame ? 12 : 17),
           child: Stack(
+            fit: StackFit.expand,
             children: [
-              Center(
-                child: Icon(
-                  preset.icon,
-                  size: 48,
-                  color: Colors.white.withValues(alpha: 0.9),
+              Image.network(
+                preset.imageUrl,
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+                errorBuilder: (_, __, ___) => Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: preset.fallbackGradient),
+                  ),
                 ),
               ),
+
+              if (preset.showSplitEffect)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: 0.42,
+                    heightFactor: 1.0,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.28),
+                        border: const Border(
+                          right: BorderSide(color: Colors.white, width: 1.6),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+              if (preset.videoMotionType != null)
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.45),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white70, width: 1.4),
+                    ),
+                    child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
+                  ),
+                ),
+
               if (preset.badge.isNotEmpty)
                 Positioned(
                   top: 8,
@@ -997,33 +1054,31 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.55),
+                      color: Colors.black.withValues(alpha: 0.65),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       preset.badge,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 9.5,
+                        fontSize: 9,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
                 ),
+
               Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.vertical(
-                      bottom: Radius.circular(preset.isPolaroidFrame ? 11 : 17),
-                    ),
                     gradient: LinearGradient(
                       colors: [
                         Colors.transparent,
-                        Colors.black.withValues(alpha: 0.85),
+                        Colors.black.withValues(alpha: 0.92),
                       ],
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
@@ -1036,8 +1091,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.2,
                     ),
                   ),
                 ),
