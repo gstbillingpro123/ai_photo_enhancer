@@ -20,6 +20,15 @@ class RemoteVideoItem {
     required this.posterUrl,
   });
 
+  Map<String, dynamic> toJson() => {
+        'title': title,
+        'badge': badge,
+        'subtitle': subtitle,
+        'veoPrompt': veoPrompt,
+        'videoUrl': videoUrl,
+        'posterUrl': posterUrl,
+      };
+
   factory RemoteVideoItem.fromJson(Map<String, dynamic> j) {
     return RemoteVideoItem(
       title: (j['title'] ?? 'AI Motion') as String,
@@ -33,46 +42,128 @@ class RemoteVideoItem {
 }
 
 class RemoteCatalogService {
-  static const String _catalogUrl =
-      'https://githubusercontent.com';
-  static const String _cacheKey = 'cached_remote_catalog_v1';
+  static const String _owner = 'gstbillingpro123';
+  static const String _repo = 'ai_photo_enhancer';
+  static const String _cacheVideosKey = 'auto_synced_videos_v2';
+  static const String _cacheImagesKey = 'auto_synced_images_v2';
 
-  static String? heroImageUrl;
   static List<RemoteVideoItem> liveVideos = [];
+  static List<String> liveImageUrls = [];
 
   static Future<void> syncCatalog() async {
     final prefs = await SharedPreferences.getInstance();
-    final cached = prefs.getString(_cacheKey);
-    if (cached != null && cached.isNotEmpty) {
-      _parseAndApply(cached);
+
+    final cachedV = prefs.getString(_cacheVideosKey);
+    if (cachedV != null && cachedV.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(cachedV) as List<dynamic>;
+        liveVideos = decoded
+            .map((e) => RemoteVideoItem.fromJson(e as Map<String, dynamic>))
+            .toList();
+      } catch (_) {}
+    }
+
+    final cachedI = prefs.getString(_cacheImagesKey);
+    if (cachedI != null && cachedI.isNotEmpty) {
+      try {
+        liveImageUrls = List<String>.from(jsonDecode(cachedI) as List<dynamic>);
+      } catch (_) {}
     }
 
     try {
-      final res = await http
-          .get(Uri.parse('$_catalogUrl?t=${DateTime.now().millisecondsSinceEpoch}'))
-          .timeout(const Duration(seconds: 6));
-      if (res.statusCode == 200 && res.body.isNotEmpty) {
-        await prefs.setString(_cacheKey, res.body);
-        _parseAndApply(res.body);
+      const apiBase = 'https://github.com';
+      final vidUri = Uri.parse('$apiBase/repos/$_owner/$_repo/contents/assets/videos');
+      final imgUri = Uri.parse('$apiBase/repos/$_owner/$_repo/contents/assets/images');
+
+      final responses = await Future.wait([
+        http.get(vidUri, headers: {'Accept': 'application/vnd.github.v3+json'}).timeout(const Duration(seconds: 7)),
+        http.get(imgUri, headers: {'Accept': 'application/vnd.github.v3+json'}).timeout(const Duration(seconds: 7)),
+      ]);
+
+      final Map<String, String> imageByBaseName = {};
+      final List<String> allImages = [];
+
+      if (responses[1].statusCode == 200) {
+        final imgList = jsonDecode(responses[1].body) as List<dynamic>;
+        for (final item in imgList) {
+          final name = (item['name'] ?? '') as String;
+          final dlUrl = (item['download_url'] ?? '') as String;
+          if (dlUrl.isNotEmpty &&
+              (name.toLowerCase().endsWith('.jpg') ||
+                  name.toLowerCase().endsWith('.jpeg') ||
+                  name.toLowerCase().endsWith('.png') ||
+                  name.toLowerCase().endsWith('.webp'))) {
+            allImages.add(dlUrl);
+            final base = name.split('.').first.toLowerCase();
+            imageByBaseName[base] = dlUrl;
+          }
+        }
+        if (allImages.isNotEmpty) {
+          liveImageUrls = allImages;
+          await prefs.setString(_cacheImagesKey, jsonEncode(allImages));
+        }
+      }
+
+      if (responses[0].statusCode == 200) {
+        final vidList = jsonDecode(responses[0].body) as List<dynamic>;
+        final List<RemoteVideoItem> parsedVideos = [];
+        int idx = 0;
+
+        for (final item in vidList) {
+          final name = (item['name'] ?? '') as String;
+          final dlUrl = (item['download_url'] ?? '') as String;
+          if (dlUrl.isNotEmpty && name.toLowerCase().endsWith('.mp4')) {
+            idx++;
+            final rawBase = name.substring(0, name.length - 4);
+            final cleanTitle = _formatPrettyTitle(rawBase, idx);
+            final matchedPoster = imageByBaseName[rawBase.toLowerCase()] ??
+                imageByBaseName['p$idx'] ??
+                (allImages.isNotEmpty ? allImages[(idx - 1) % allImages.length] : '');
+
+            parsedVideos.add(
+              RemoteVideoItem(
+                title: '$cleanTitle ✨',
+                badge: idx <= 3 ? 'HOT' : 'NEW',
+                subtitle: 'Upload your portrait to generate $cleanTitle in 4K AI motion.',
+                veoPrompt:
+                    'Cinematic 4k realistic video of the person smiling warmly with $cleanTitle motion style, smooth camera movement, natural hair and facial expression, studio lighting.',
+                videoUrl: dlUrl,
+                posterUrl: matchedPoster,
+              ),
+            );
+          }
+        }
+
+        if (parsedVideos.isNotEmpty) {
+          liveVideos = parsedVideos;
+          await prefs.setString(
+            _cacheVideosKey,
+            jsonEncode(parsedVideos.map((e) => e.toJson()).toList()),
+          );
+        }
       }
     } catch (e) {
-      debugPrint('Remote catalog offline fallback: $e');
+      debugPrint('Auto folder sync offline fallback: $e');
     }
   }
 
-  static void _parseAndApply(String rawJson) {
-    try {
-      final data = jsonDecode(rawJson) as Map<String, dynamic>;
-      final h = data['hero_image'] as String?;
-      if (h != null && h.isNotEmpty) {
-        heroImageUrl = h;
-      }
-      final list = data['videos'] as List<dynamic>?;
-      if (list != null && list.isNotEmpty) {
-        liveVideos = list
-            .map((e) => RemoteVideoItem.fromJson(e as Map<String, dynamic>))
-            .toList();
-      }
-    } catch (_) {}
+  static String _formatPrettyTitle(String raw, int index) {
+    final lower = raw.toLowerCase();
+    if (lower == 'v1') return 'Rose Moment 🌷';
+    if (lower == 'v2') return 'Spark Kiss';
+    if (lower == 'v3') return 'Say Hi 👋';
+    if (lower == 'v4') return 'Vivaah Royal 👰';
+    if (lower == 'v5') return 'Wild Ski 🏂';
+    if (lower == 'v6') return 'Fairy Glow 🧚';
+    if (lower == 'v7') return 'VIP Walk 😎';
+    if (lower == 'v8') return 'Sakura Breeze 🌸';
+
+    final spaced = raw.replaceAll('_', ' ').replaceAll('-', ' ').trim();
+    if (spaced.isEmpty) return 'AI Motion #$index';
+    return spaced
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .map((w) => w[0].toUpperCase() + w.substring(1))
+        .join(' ');
   }
 }
