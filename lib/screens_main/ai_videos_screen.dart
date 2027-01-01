@@ -1,10 +1,16 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:video_player/video_player.dart';
+import '../config/app_constants.dart';
 import '../config/app_theme.dart';
 import '../providers/app_state_provider.dart';
 import '../screens_auth/paywall_screen.dart';
@@ -17,18 +23,18 @@ class VideoTemplateModel {
   final String title;
   final String badge;
   final String subtitle;
+  final String veoPrompt;
   final String assetPath;
   final VideoParticleType particleType;
-  final bool requiresTwoPhotos;
   final List<Color> fallbackGradient;
 
   const VideoTemplateModel({
     required this.title,
     this.badge = '',
     required this.subtitle,
+    required this.veoPrompt,
     required this.assetPath,
     this.particleType = VideoParticleType.goldSparkles,
-    this.requiresTwoPhotos = false,
     required this.fallbackGradient,
   });
 }
@@ -36,229 +42,129 @@ class VideoTemplateModel {
 class AiVideosScreen extends StatefulWidget {
   const AiVideosScreen({super.key});
 
-  static const List<VideoTemplateModel> templates = [
-    VideoTemplateModel(
-      title: 'Rose Moment 🌷',
-      badge: 'HOT',
-      subtitle: 'Upload two photos and bring your love story to life.',
-      assetPath: 'assets/images/p1.jpg',
-      particleType: VideoParticleType.rosePetals,
-      requiresTwoPhotos: true,
-      fallbackGradient: [Color(0xFFEC4899), Color(0xFF8B5CF6)],
-    ),
-    VideoTemplateModel(
-      title: 'Spark Kiss ✨',
-      badge: 'HOT',
-      subtitle: 'As fireworks burst, our romantic moment shines.',
-      assetPath: 'assets/images/p2.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      requiresTwoPhotos: true,
-      fallbackGradient: [Color(0xFF1E3A8A), Color(0xFFEC4899)],
-    ),
-    VideoTemplateModel(
-      title: 'Vivaah 👰',
-      badge: 'TOP',
-      subtitle: 'Royal Indian wedding portrait brought to life in 4K motion.',
-      assetPath: 'assets/images/p3.jpg',
-      particleType: VideoParticleType.rosePetals,
-      requiresTwoPhotos: true,
-      fallbackGradient: [Color(0xFF991B1B), Color(0xFFD97706)],
-    ),
-    VideoTemplateModel(
-      title: 'Wild Ski 🏂',
-      badge: 'NEW',
-      subtitle: 'Surprise! Epic mountain snow adventure motion reel.',
-      assetPath: 'assets/images/p4.jpg',
-      particleType: VideoParticleType.snowFlakes,
-      fallbackGradient: [Color(0xFF0284C7), Color(0xFF1E293B)],
-    ),
-    VideoTemplateModel(
-      title: 'Wedding 👰',
-      subtitle: 'Timeless bridal romance with floating golden lights.',
-      assetPath: 'assets/images/p5.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      requiresTwoPhotos: true,
-      fallbackGradient: [Color(0xFF831843), Color(0xFF4C1D95)],
-    ),
-    VideoTemplateModel(
-      title: 'Couple 💑',
-      subtitle: 'Turn your favorite couple snapshot into a cinema reel.',
-      assetPath: 'assets/images/p6.jpg',
-      particleType: VideoParticleType.neonHearts,
-      requiresTwoPhotos: true,
-      fallbackGradient: [Color(0xFFBE185D), Color(0xFFF43F5E)],
-    ),
-    VideoTemplateModel(
-      title: 'Mermaid 🧜‍♀️',
-      subtitle: 'Ocean breeze & coastal dream motion portrait.',
-      assetPath: 'assets/images/p7.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFF06B6D4), Color(0xFF3B82F6)],
-    ),
-    VideoTemplateModel(
-      title: 'Revive 🎞️',
-      subtitle: 'Bring cherished vintage family memories back to life.',
-      assetPath: 'assets/images/p8.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFF78350F), Color(0xFFB45309)],
-    ),
-    VideoTemplateModel(
-      title: 'Fairy Glow 🧚',
-      subtitle: 'Golden sunlit aura and magical bokeh motion.',
-      assetPath: 'assets/images/p9.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFFD97706), Color(0xFF92400E)],
-    ),
-    VideoTemplateModel(
-      title: 'Wish 🎂',
-      subtitle: 'Celebrate golden birthday moments with glowing sparkles.',
-      assetPath: 'assets/images/p10.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
-    ),
-    VideoTemplateModel(
-      title: 'Duck Dance 👧',
-      subtitle: 'Cute playful motion animation for kids & family.',
-      assetPath: 'assets/images/p11.jpg',
-      particleType: VideoParticleType.neonHearts,
-      fallbackGradient: [Color(0xFFEC4899), Color(0xFFF472B6)],
-    ),
-    VideoTemplateModel(
-      title: 'Say Hi 👋',
-      subtitle: 'Warm smiling greeting video from your favorite photo.',
-      assetPath: 'assets/images/p12.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFF10B981), Color(0xFF059669)],
-    ),
-    VideoTemplateModel(
-      title: 'Puppy 🐶',
-      subtitle: 'Heartwarming sunny moments with your furry friend.',
-      assetPath: 'assets/images/p13.jpg',
-      particleType: VideoParticleType.neonHearts,
-      fallbackGradient: [Color(0xFF059669), Color(0xFF10B981)],
-    ),
-    VideoTemplateModel(
-      title: 'Mr. Right 🥰',
-      subtitle: 'Romantic sunset embrace with drifting rose petals.',
-      assetPath: 'assets/images/p14.jpg',
-      particleType: VideoParticleType.rosePetals,
-      requiresTwoPhotos: true,
-      fallbackGradient: [Color(0xFFDB2777), Color(0xFF9333EA)],
-    ),
-    VideoTemplateModel(
-      title: 'Dream Girl 😘',
-      subtitle: 'Soft cinematic portrait pan with dreamy light.',
-      assetPath: 'assets/images/p15.jpg',
-      particleType: VideoParticleType.neonHearts,
-      fallbackGradient: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
-    ),
-    VideoTemplateModel(
-      title: 'Victory Kiss 🥳',
-      subtitle: 'Stadium celebration & championship glory reel.',
-      assetPath: 'assets/images/p16.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFFEAB308), Color(0xFF16A34A)],
-    ),
-    VideoTemplateModel(
-      title: 'Cleopatra 👑',
-      subtitle: 'Royal golden crown & desert queen transformation.',
-      assetPath: 'assets/images/p17.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFFB45309), Color(0xFF78350F)],
-    ),
-    VideoTemplateModel(
-      title: 'Emoji Me 👋',
-      subtitle: 'Fun high-five & cheerful family motion clip.',
-      assetPath: 'assets/images/p18.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFF2563EB), Color(0xFF06B6D4)],
-    ),
-    VideoTemplateModel(
-      title: 'Cowgirl 🤠',
-      subtitle: 'Western studio spotlight & dramatic camera zoom.',
-      assetPath: 'assets/images/p19.jpg',
-      particleType: VideoParticleType.rosePetals,
-      fallbackGradient: [Color(0xFF7C2D12), Color(0xFF18181B)],
-    ),
-    VideoTemplateModel(
-      title: 'Skyfall 🦅',
-      subtitle: 'Sunset freedom & dramatic slow-motion pan.',
-      assetPath: 'assets/images/p20.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFFEA580C), Color(0xFF1E1B4B)],
-    ),
-    VideoTemplateModel(
-      title: 'Titan Rush 🦸',
-      subtitle: 'Action superhero city skyline motion effect.',
-      assetPath: 'assets/images/p21.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFF1E293B), Color(0xFFDC2626)],
-    ),
-    VideoTemplateModel(
-      title: 'Luxury Car 🚘',
-      subtitle: 'VIP supercar & executive lifestyle motion.',
-      assetPath: 'assets/images/p22.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFF18181B), Color(0xFF3F3F46)],
-    ),
-    VideoTemplateModel(
-      title: 'VIP Walk 😎',
-      subtitle: 'Nightlife red-carpet paparazzi flash motion.',
-      assetPath: 'assets/images/p23.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFF0F172A), Color(0xFF4F46E5)],
-    ),
-    VideoTemplateModel(
-      title: 'Rain Kiss 💏',
-      subtitle: 'Romantic evening rain & warm city bokeh.',
-      assetPath: 'assets/images/p24.jpg',
-      particleType: VideoParticleType.rosePetals,
-      requiresTwoPhotos: true,
-      fallbackGradient: [Color(0xFF312E81), Color(0xFFBE185D)],
-    ),
-    VideoTemplateModel(
-      title: 'Sakura 🌸',
-      subtitle: 'Drifting cherry blossom petals in spring breeze.',
-      assetPath: 'assets/images/p25.jpg',
-      particleType: VideoParticleType.rosePetals,
-      fallbackGradient: [Color(0xFFF472B6), Color(0xFFEC4899)],
-    ),
-    VideoTemplateModel(
-      title: 'Snow Run 🎿',
-      subtitle: 'Winter wonderland snowstorm motion adventure.',
-      assetPath: 'assets/images/p26.jpg',
-      particleType: VideoParticleType.snowFlakes,
-      fallbackGradient: [Color(0xFF0369A1), Color(0xFF1E3A8A)],
-    ),
-    VideoTemplateModel(
-      title: 'Frost Wolf 🐺',
-      subtitle: 'Northern lights & mystical winter companion.',
-      assetPath: 'assets/images/p27.jpg',
-      particleType: VideoParticleType.snowFlakes,
-      fallbackGradient: [Color(0xFF0F172A), Color(0xFF06B6D4)],
-    ),
-    VideoTemplateModel(
-      title: 'Champion 🏆',
-      subtitle: 'Golden trophy & stadium spotlight victory.',
-      assetPath: 'assets/images/p28.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFFB45309), Color(0xFF111827)],
-    ),
-    VideoTemplateModel(
-      title: 'Private Jet 🛩️',
-      subtitle: 'First-class luxury travel motion showcase.',
-      assetPath: 'assets/images/p29.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFF334155), Color(0xFF0F172A)],
-    ),
-    VideoTemplateModel(
-      title: 'Beach Trip 🏝️',
-      subtitle: 'Tropical paradise waves & golden hour glow.',
-      assetPath: 'assets/images/p30.jpg',
-      particleType: VideoParticleType.goldSparkles,
-      fallbackGradient: [Color(0xFF0284C7), Color(0xFFF59E0B)],
-    ),
-  ];
+  static final List<VideoTemplateModel> templates = _buildHundredPlusTemplates();
+
+  static List<VideoTemplateModel> _buildHundredPlusTemplates() {
+    final baseStyles = [
+      {
+        'name': 'Rose Moment 🌷',
+        'badge': 'HOT',
+        'sub': 'Romantic studio portrait with gentle smiling & drifting rose petals.',
+        'prompt': 'Cinematic realistic 4k video of the person smiling warmly toward the camera while soft pink rose petals drift around in romantic golden hour studio lighting.',
+        'p': VideoParticleType.rosePetals,
+        'grad': [const Color(0xFFEC4899), const Color(0xFF8B5CF6)],
+      },
+      {
+        'name': 'Spark Kiss ✨',
+        'badge': 'HOT',
+        'sub': 'Celebratory night lights & warm joyful expression.',
+        'prompt': 'Cinematic 4k portrait video of the person laughing joyfully as golden fireworks and warm bokeh sparkles glow softly in the evening background.',
+        'p': VideoParticleType.goldSparkles,
+        'grad': [const Color(0xFF1E3A8A), const Color(0xFFEC4899)],
+      },
+      {
+        'name': 'Say Hi 👋',
+        'badge': 'TOP',
+        'sub': 'Watch your photo wave hello warmly to the camera.',
+        'prompt': 'Realistic 4k video of the person smiling brightly and raising one hand to wave a friendly hello at the camera with natural blinking and gentle head motion.',
+        'p': VideoParticleType.goldSparkles,
+        'grad': [const Color(0xFF10B981), const Color(0xFF059669)],
+      },
+      {
+        'name': 'Vivaah Royal 👰',
+        'badge': 'NEW',
+        'sub': 'Royal Indian wedding portrait brought to life with graceful motion.',
+        'prompt': 'Cinematic royal wedding portrait video, the subject smiles gracefully with subtle breathing, gentle wind moving hair and attire, warm golden luxury lighting.',
+        'p': VideoParticleType.rosePetals,
+        'grad': [const Color(0xFF991B1B), const Color(0xFFD97706)],
+      },
+      {
+        'name': 'Wild Ski 🏂',
+        'badge': 'AI',
+        'sub': 'Epic snowy mountain adventure with falling snow.',
+        'prompt': 'Dynamic cinematic 4k video of the person in a snowy mountain landscape, smiling with excitement as snowflakes fall gently around, smooth camera pan.',
+        'p': VideoParticleType.snowFlakes,
+        'grad': [const Color(0xFF0284C7), const Color(0xFF1E293B)],
+      },
+      {
+        'name': 'Fairy Glow 🧚',
+        'badge': 'VIP',
+        'sub': 'Magical golden sunlight & dreamy hair movement.',
+        'prompt': 'Dreamy 4k cinematic portrait video with golden sunbeams, gentle breeze moving hair softly, warm radiant smile and glowing magical light particles.',
+        'p': VideoParticleType.goldSparkles,
+        'grad': [const Color(0xFFD97706), const Color(0xFF92400E)],
+      },
+      {
+        'name': 'VIP Walk 😎',
+        'badge': 'PRO',
+        'sub': 'Red-carpet fashion confidence & camera flash.',
+        'prompt': 'Fashion editorial 4k video of the subject posing confidently like a celebrity on a luxury red carpet with subtle camera flashes and smooth slow-motion zoom.',
+        'p': VideoParticleType.goldSparkles,
+        'grad': [const Color(0xFF0F172A), const Color(0xFF4F46E5)],
+      },
+      {
+        'name': 'Sakura Breeze 🌸',
+        'badge': '',
+        'sub': 'Spring cherry blossom breeze & peaceful smile.',
+        'prompt': 'Ultra realistic 4k video of the person smiling serenely outdoors under blooming cherry blossom trees while soft pink sakura petals float in the breeze.',
+        'p': VideoParticleType.rosePetals,
+        'grad': [const Color(0xFFF472B6), const Color(0xFFEC4899)],
+      },
+      {
+        'name': 'Beach Sunset 🏝️',
+        'badge': '',
+        'sub': 'Golden hour ocean breeze & warm coastal glow.',
+        'prompt': 'Cinematic 4k sunset beach portrait video, warm golden hour sunlight on the face, gentle ocean breeze moving hair, relaxed happy expression.',
+        'p': VideoParticleType.goldSparkles,
+        'grad': [const Color(0xFF0284C7), const Color(0xFFF59E0B)],
+      },
+      {
+        'name': 'Heartthrob 💗',
+        'badge': 'LOVE',
+        'sub': 'Romantic floating hearts & dreamy studio glow.',
+        'prompt': 'Romantic 4k portrait animation, subject smiles affectionately with soft glowing pink hearts floating upward in warm studio lighting.',
+        'p': VideoParticleType.neonHearts,
+        'grad': [const Color(0xFFBE185D), const Color(0xFFF43F5E)],
+      },
+    ];
+
+    final editions = [
+      '',
+      'Gold Edition',
+      'Cinema 4K',
+      'Royal Luxe',
+      'Dream Glow',
+      'Neon Night',
+      'Velvet Aura',
+      'Starlight',
+      'Diamond VIP',
+      'Studio Pro',
+      'Magic Reel',
+    ];
+
+    final List<VideoTemplateModel> list = [];
+    int counter = 0;
+    for (final ed in editions) {
+      for (final b in baseStyles) {
+        counter++;
+        final imgIdx = ((counter - 1) % 50) + 1;
+        final rawName = b['name'] as String;
+        final fullTitle = ed.isEmpty ? rawName : '$rawName • $ed';
+        list.add(
+          VideoTemplateModel(
+            title: fullTitle,
+            badge: ed.isEmpty ? (b['badge'] as String) : (counter % 3 == 0 ? '4K' : ''),
+            subtitle: b['sub'] as String,
+            veoPrompt: b['prompt'] as String,
+            assetPath: 'assets/images/p$imgIdx.jpg',
+            particleType: b['p'] as VideoParticleType,
+            fallbackGradient: b['grad'] as List<Color>,
+          ),
+        );
+      }
+    }
+    return list; // Generates 110 Live AI Video Templates!
+  }
 
   static void openTemplatePreview(BuildContext context, VideoTemplateModel template) {
     Navigator.push(
@@ -316,8 +222,8 @@ class _AiVideosScreenState extends State<AiVideosScreen> {
           : null,
       appBar: AppBar(
         title: const Text(
-          'AI Videos',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+          'AI Videos (100+)',
+          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
         ),
         actions: [
           if (!appState.isProUser)
@@ -396,6 +302,17 @@ class _AiVideosScreenState extends State<AiVideosScreen> {
                         ),
                       ),
                     ),
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white70, width: 1.4),
+                        ),
+                        child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 24),
+                      ),
+                    ),
                     if (item.badge.isNotEmpty)
                       Positioned(
                         top: 10,
@@ -438,7 +355,7 @@ class _AiVideosScreenState extends State<AiVideosScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 15,
+                            fontSize: 14,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -486,7 +403,8 @@ class _VideoTemplatePreviewScreenState extends State<VideoTemplatePreviewScreen>
 
   Future<void> _onGetVideoPressed() async {
     final appState = context.read<AppStateProvider>();
-    if (!appState.canPerformEdit) {
+
+    if (!appState.isProUser) {
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -497,36 +415,18 @@ class _VideoTemplatePreviewScreenState extends State<VideoTemplatePreviewScreen>
     }
 
     final picker = ImagePicker();
-    final XFile? first = await picker.pickImage(
+    final XFile? picked = await picker.pickImage(
       source: ImageSource.gallery,
-      imageQuality: 95,
+      imageQuality: 90,
+      maxWidth: 1280,
     );
-    if (first == null || !mounted) return;
+    if (picked == null || !mounted) return;
 
-    File? secondFile;
-    if (widget.template.requiresTwoPhotos) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Select 2nd photo for couple/dual-motion video (or cancel for 1 photo)'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-      final XFile? second = await picker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 95,
-      );
-      if (second != null) {
-        secondFile = File(second.path);
-      }
-    }
-
-    if (!mounted) return;
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => GeneratedAiVideoResultScreen(
-          primaryImage: File(first.path),
-          secondaryImage: secondFile,
+        builder: (_) => VeoVideoGeneratorScreen(
+          inputImage: File(picked.path),
           template: widget.template,
         ),
       ),
@@ -535,6 +435,8 @@ class _VideoTemplatePreviewScreenState extends State<VideoTemplatePreviewScreen>
 
   @override
   Widget build(BuildContext context) {
+    final isPro = context.watch<AppStateProvider>().isProUser;
+
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
@@ -615,7 +517,7 @@ class _VideoTemplatePreviewScreenState extends State<VideoTemplatePreviewScreen>
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 25,
+                  fontSize: 23,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -646,20 +548,23 @@ class _VideoTemplatePreviewScreenState extends State<VideoTemplatePreviewScreen>
                     elevation: 0,
                   ),
                   onPressed: _onGetVideoPressed,
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      SizedBox(width: 18),
+                      if (!isPro) ...[
+                        const Icon(Icons.diamond_rounded, color: AppTheme.neonPink, size: 20),
+                        const SizedBox(width: 8),
+                      ],
                       Text(
-                        'Get video',
-                        style: TextStyle(
-                          fontSize: 17.5,
+                        isPro ? 'Get video' : 'Unlock AI Video (PRO)',
+                        style: const TextStyle(
+                          fontSize: 17,
                           fontWeight: FontWeight.w800,
                           color: Colors.black,
                         ),
                       ),
-                      SizedBox(width: 12),
-                      Icon(
+                      const SizedBox(width: 10),
+                      const Icon(
                         Icons.arrow_forward_ios_rounded,
                         color: Colors.black,
                         size: 17,
@@ -676,46 +581,158 @@ class _VideoTemplatePreviewScreenState extends State<VideoTemplatePreviewScreen>
   }
 }
 
-class GeneratedAiVideoResultScreen extends StatefulWidget {
-  final File primaryImage;
-  final File? secondaryImage;
+class VeoVideoGeneratorScreen extends StatefulWidget {
+  final File inputImage;
   final VideoTemplateModel template;
 
-  const GeneratedAiVideoResultScreen({
+  const VeoVideoGeneratorScreen({
     super.key,
-    required this.primaryImage,
-    this.secondaryImage,
+    required this.inputImage,
     required this.template,
   });
 
   @override
-  State<GeneratedAiVideoResultScreen> createState() =>
-      _GeneratedAiVideoResultScreenState();
+  State<VeoVideoGeneratorScreen> createState() =>
+      _VeoVideoGeneratorScreenState();
 }
 
-class _GeneratedAiVideoResultScreenState
-    extends State<GeneratedAiVideoResultScreen>
+class _VeoVideoGeneratorScreenState extends State<VeoVideoGeneratorScreen>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
+  bool _isGenerating = true;
+  String _statusMessage = 'Connecting to Google Veo AI Engine...';
+  File? _generatedVideoFile;
+  VideoPlayerController? _videoController;
+  late AnimationController _fallbackController;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
+    _fallbackController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 6),
     )..repeat();
+    _startVeoGeneration();
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _videoController?.dispose();
+    _fallbackController.dispose();
     super.dispose();
+  }
+
+  Future<void> _startVeoGeneration() async {
+    final apiKey = AppConstants.googleAiStudioApiKey.trim();
+    if (apiKey.isEmpty || apiKey == 'YOUR_GOOGLE_AI_STUDIO_API_KEY') {
+      await Future.delayed(const Duration(seconds: 2));
+      if (!mounted) return;
+      setState(() => _isGenerating = false);
+      return;
+    }
+
+    try {
+      setState(() => _statusMessage = 'Uploading portrait to Google Veo AI...');
+      final bytes = await widget.inputImage.readAsBytes();
+      final base64Image = base64Encode(bytes);
+
+      const baseHost = 'https://googleapis.com';
+      final startUri = Uri.parse(
+        '$baseHost/v1beta/models/veo-2.0-generate-001:predictLongRunning?key=$apiKey',
+      );
+
+      final startRes = await http.post(
+        startUri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'instances': [
+            {
+              'prompt': widget.template.veoPrompt,
+              'image': {
+                'bytesBase64Encoded': base64Image,
+                'mimeType': 'image/jpeg',
+              },
+            }
+          ],
+          'parameters': {
+            'aspectRatio': '9:16',
+            'personGeneration': 'allow_adult',
+          },
+        }),
+      );
+
+      if (startRes.statusCode != 200) {
+        throw Exception('Veo start status ${startRes.statusCode}');
+      }
+
+      final startData = jsonDecode(startRes.body) as Map<String, dynamic>;
+      final operationName = startData['name'] as String?;
+      if (operationName == null) {
+        throw Exception('No operation returned');
+      }
+
+      String? videoDownloadUri;
+      for (int attempt = 0; attempt < 30; attempt++) {
+        await Future.delayed(const Duration(seconds: 4));
+        if (!mounted) return;
+        setState(() {
+          _statusMessage = 'Generating live AI motion... (${(attempt + 1) * 4}s)';
+        });
+
+        final pollUri = Uri.parse('$baseHost/v1beta/$operationName?key=$apiKey');
+        final pollRes = await http.get(pollUri);
+        if (pollRes.statusCode == 200) {
+          final pollData = jsonDecode(pollRes.body) as Map<String, dynamic>;
+          if (pollData['done'] == true) {
+            final response = pollData['response'] as Map<String, dynamic>?;
+            final genResp = response?['generateVideoResponse'] as Map<String, dynamic>?;
+            final samples = genResp?['generatedSamples'] as List<dynamic>?;
+            if (samples != null && samples.isNotEmpty) {
+              final videoObj = samples.first['video'] as Map<String, dynamic>?;
+              videoDownloadUri = videoObj?['uri'] as String?;
+            }
+            break;
+          }
+        }
+      }
+
+      if (videoDownloadUri != null) {
+        setState(() => _statusMessage = 'Downloading 4K AI Video...');
+        final sep = videoDownloadUri.contains('?') ? '&' : '?';
+        final dlRes = await http.get(Uri.parse('$videoDownloadUri${sep}key=$apiKey'));
+        if (dlRes.statusCode == 200) {
+          final dir = await getApplicationDocumentsDirectory();
+          final mp4File = File('${dir.path}/veo_ai_${DateTime.now().millisecondsSinceEpoch}.mp4');
+          await mp4File.writeAsBytes(dlRes.bodyBytes);
+
+          final controller = VideoPlayerController.file(mp4File);
+          await controller.initialize();
+          await controller.setLooping(true);
+          await controller.play();
+
+          if (!mounted) return;
+          setState(() {
+            _generatedVideoFile = mp4File;
+            _videoController = controller;
+            _isGenerating = false;
+          });
+          return;
+        }
+      }
+    } catch (e) {
+      debugPrint('Veo fallback triggered: $e');
+    }
+
+    if (!mounted) return;
+    setState(() => _isGenerating = false);
   }
 
   Future<void> _saveToGallery() async {
     try {
-      await Gal.putImage(widget.primaryImage.path);
+      if (_generatedVideoFile != null) {
+        await Gal.putVideo(_generatedVideoFile!.path);
+      } else {
+        await Gal.putImage(widget.inputImage.path);
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -747,75 +764,64 @@ class _GeneratedAiVideoResultScreenState
               Expanded(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(24),
-                  child: AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, _) {
-                      final t = _controller.value;
-                      final wave = sin(t * 2 * pi);
-                      final scale = 1.08 + (wave * 0.09);
-                      final dx = wave * 16;
-
-                      final double secondOpacity = widget.secondaryImage == null
-                          ? 0.0
-                          : ((sin((t - 0.25) * 2 * pi) + 1) / 2).clamp(0.0, 1.0);
-
-                      return Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Transform.translate(
-                            offset: Offset(dx, 0),
-                            child: Transform.scale(
-                              scale: scale,
-                              child: Image.file(widget.primaryImage, fit: BoxFit.cover),
-                            ),
-                          ),
-                          if (widget.secondaryImage != null)
-                            Opacity(
-                              opacity: secondOpacity,
-                              child: Transform.translate(
-                                offset: Offset(-dx, 0),
-                                child: Transform.scale(
-                                  scale: 1.16 - (wave * 0.07),
-                                  child: Image.file(widget.secondaryImage!, fit: BoxFit.cover),
-                                ),
-                              ),
-                            ),
-                          CustomPaint(
-                            painter: _CinemaParticlePainter(
-                              progress: t,
-                              type: widget.template.particleType,
-                            ),
-                          ),
-                          Positioned(
-                            top: 14,
-                            left: 14,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.65),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.fiber_manual_record,
-                                      color: AppTheme.errorRed, size: 12),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    '60FPS AI REEL • ${widget.template.title}',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                  child: Container(
+                    color: AppTheme.bgCardDark,
+                    child: _isGenerating
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const CircularProgressIndicator(color: AppTheme.neonPink),
+                                const SizedBox(height: 18),
+                                Text(
+                                  _statusMessage,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
                                   ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(height: 6),
+                                const Text(
+                                  'Google Veo AI Studio • Please wait',
+                                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
-                      );
-                    },
+                          )
+                        : _videoController != null && _videoController!.value.isInitialized
+                            ? FittedBox(
+                                fit: BoxFit.cover,
+                                child: SizedBox(
+                                  width: _videoController!.value.size.width,
+                                  height: _videoController!.value.size.height,
+                                  child: VideoPlayer(_videoController!),
+                                ),
+                              )
+                            : AnimatedBuilder(
+                                animation: _fallbackController,
+                                builder: (context, _) {
+                                  final t = _fallbackController.value;
+                                  final wave = sin(t * 2 * pi);
+                                  final scale = 1.08 + (wave * 0.08);
+                                  return Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Transform.scale(
+                                        scale: scale,
+                                        child: Image.file(widget.inputImage, fit: BoxFit.cover),
+                                      ),
+                                      CustomPaint(
+                                        painter: _CinemaParticlePainter(
+                                          progress: t,
+                                          type: widget.template.particleType,
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
                   ),
                 ),
               ),
@@ -824,9 +830,12 @@ class _GeneratedAiVideoResultScreenState
                 children: [
                   Expanded(
                     child: GradientButton(
-                      label: 'Save HD to Gallery',
+                      label: _generatedVideoFile != null
+                          ? 'Save AI Video (MP4)'
+                          : 'Save HD to Gallery',
                       icon: Icons.download_rounded,
-                      onPressed: _saveToGallery,
+                      isLoading: _isGenerating,
+                      onPressed: _isGenerating ? null : _saveToGallery,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -840,13 +849,15 @@ class _GeneratedAiVideoResultScreenState
                     ),
                     child: IconButton(
                       icon: const Icon(Icons.share_rounded, color: Colors.white),
-                      onPressed: () {
-                        Share.shareXFiles(
-                          [XFile(widget.primaryImage.path)],
-                          text:
-                              'Created with ${widget.template.title} on AI Photo Enhancer',
-                        );
-                      },
+                      onPressed: _isGenerating
+                          ? null
+                          : () {
+                              final sharePath = _generatedVideoFile?.path ?? widget.inputImage.path;
+                              Share.shareXFiles(
+                                [XFile(sharePath)],
+                                text: 'Created with ${widget.template.title} on AI Photo Enhancer',
+                              );
+                            },
                     ),
                   ),
                 ],
