@@ -135,13 +135,23 @@ class ImageProcessorService {
     return Uint8List.fromList(img.encodeJpg(decoded, quality: 95));
   }
 
+  static bool _isMaskValid(List<double>? mask) {
+    if (mask == null || mask.isEmpty) return false;
+    int fgCount = 0;
+    for (final v in mask) {
+      if (v > 0.45) fgCount++;
+    }
+    final ratio = fgCount / mask.length;
+    return ratio > 0.08 && ratio < 0.94;
+  }
+
   static Uint8List _runNativeImageEngine(_ProcessRequest req) {
     img.Image? decoded = img.decodeImage(req.bytes);
     if (decoded == null) return req.bytes;
 
     if (req.toolType == AiToolType.bgRemove) {
       img.Image cutResult;
-      if (req.mlMask != null && req.maskWidth > 0 && req.maskHeight > 0) {
+      if (_isMaskValid(req.mlMask) && req.maskWidth > 0 && req.maskHeight > 0) {
         cutResult = _applyMlKitMask(
           decoded,
           req.mlMask!,
@@ -160,17 +170,17 @@ class ImageProcessorService {
     if (req.toolType == AiToolType.passportPhoto) {
       const int passportBg = 0xFF1D4ED8;
       img.Image baseCut;
-      if (req.mlMask != null && req.maskWidth > 0 && req.maskHeight > 0) {
+      if (_isMaskValid(req.mlMask) && req.maskWidth > 0 && req.maskHeight > 0) {
         baseCut = _applyMlKitMask(
           decoded,
           req.mlMask!,
           req.maskWidth,
           req.maskHeight,
-          0.55,
+          0.50,
           passportBg,
         );
       } else {
-        baseCut = _smartFloodCutout(decoded, 0.55, passportBg);
+        baseCut = _smartFloodCutout(decoded, 0.50, passportBg);
       }
       final passportOut = _formatPassportCard(baseCut);
       if (req.applyWatermark) _drawFreeWatermark(passportOut);
@@ -365,7 +375,7 @@ class ImageProcessorService {
     final h = src.height;
     final out = img.Image(width: w, height: h, numChannels: 4);
 
-    final double threshold = (0.35 + (sensitivity * 0.40)).clamp(0.30, 0.80);
+    final double threshold = (0.30 + (sensitivity * 0.35)).clamp(0.25, 0.72);
 
     final int customA = (bgColorValue >> 24) & 0xFF;
     final int customR = (bgColorValue >> 16) & 0xFF;
@@ -430,7 +440,7 @@ class ImageProcessorService {
     final int customG = (bgColorValue >> 8) & 0xFF;
     final int customB = bgColorValue & 0xFF;
 
-    final double tol = 32.0 + (45.0 * (1.0 - sensitivity));
+    final double tol = 28.0 + (35.0 * (1.0 - sensitivity));
     final List<int> queue = [];
 
     void trySeed(int sx, int sy) {
@@ -441,11 +451,11 @@ class ImageProcessorService {
       }
     }
 
-    for (int x = 0; x < w; x += 4) {
+    for (int x = 0; x < w; x += 3) {
       trySeed(x, 0);
       trySeed(x, h - 1);
     }
-    for (int y = 0; y < h; y += 4) {
+    for (int y = 0; y < h; y += 3) {
       trySeed(0, y);
       trySeed(w - 1, y);
     }
