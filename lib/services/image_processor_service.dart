@@ -62,7 +62,6 @@ class ImageProcessorService {
     final rawBytes = await inputFile.readAsBytes();
     final dir = await getApplicationDocumentsDirectory();
 
-    // Normalize orientation & save clean JPEG so ML Kit reads exact pixel dimensions
     final Uint8List normalizedBytes = await compute(_normalizeImageBytes, rawBytes);
     final tempInput = File('${dir.path}/ml_temp_${DateTime.now().millisecondsSinceEpoch}.jpg');
     await tempInput.writeAsBytes(normalizedBytes);
@@ -140,7 +139,6 @@ class ImageProcessorService {
     img.Image? decoded = img.decodeImage(req.bytes);
     if (decoded == null) return req.bytes;
 
-    // 1. 100% Accurate Neural Background Removal
     if (req.toolType == AiToolType.bgRemove) {
       img.Image cutResult;
       if (req.mlMask != null && req.maskWidth > 0 && req.maskHeight > 0) {
@@ -159,7 +157,6 @@ class ImageProcessorService {
       return Uint8List.fromList(img.encodePng(cutResult));
     }
 
-    // 2. Passport Photo Maker
     if (req.toolType == AiToolType.passportPhoto) {
       const int passportBg = 0xFF1D4ED8;
       img.Image baseCut;
@@ -269,7 +266,6 @@ class ImageProcessorService {
         break;
     }
 
-    // Apply Manual Pro Studio Adjustments safely (Zero color overflow!)
     if (req.exposure != 0.0 ||
         req.contrast != 0.0 ||
         req.saturation != 0.0 ||
@@ -300,7 +296,6 @@ class ImageProcessorService {
     return Uint8List.fromList(img.encodePng(result));
   }
 
-  // Zero-Overflow Safe Tone, Color & Brightness Engine (Fixes red/yellow artifacts on dark clothes!)
   static img.Image _applySafeToneGrade(
     img.Image src, {
     double brightness = 1.0,
@@ -318,12 +313,10 @@ class ImageProcessorService {
         double g = p.g.toDouble() * brightness + (warmShift * 0.25);
         double b = p.b.toDouble() * brightness - warmShift;
 
-        // Contrast around midpoint 128
         r = ((r - 128.0) * contrast) + 128.0;
         g = ((g - 128.0) * contrast) + 128.0;
         b = ((b - 128.0) * contrast) + 128.0;
 
-        // Saturation around luminance
         final double lum = 0.299 * r + 0.587 * g + 0.114 * b;
         r = lum + (r - lum) * saturation;
         g = lum + (g - lum) * saturation;
@@ -372,7 +365,6 @@ class ImageProcessorService {
     final h = src.height;
     final out = img.Image(width: w, height: h, numChannels: 4);
 
-    // Threshold tuned for crisp human silhouette (0.35 to 0.78)
     final double threshold = (0.35 + (sensitivity * 0.40)).clamp(0.30, 0.80);
 
     final int customA = (bgColorValue >> 24) & 0xFF;
@@ -392,7 +384,6 @@ class ImageProcessorService {
         final int x1 = (x0 + 1).clamp(0, maskW - 1);
         final double wx = fx - x0;
 
-        // Bilinear interpolation of ML Kit mask for ultra-smooth hair & shoulder edges
         final double c00 = mask[y0 * maskW + x0];
         final double c10 = mask[y0 * maskW + x1];
         final double c01 = mask[y1 * maskW + x0];
@@ -428,7 +419,6 @@ class ImageProcessorService {
     return out;
   }
 
-  // Border Flood-Fill Fallback (Only removes connected outer background, never touches clothes!)
   static img.Image _smartFloodCutout(img.Image src, double sensitivity, int bgColorValue) {
     final w = src.width;
     final h = src.height;
