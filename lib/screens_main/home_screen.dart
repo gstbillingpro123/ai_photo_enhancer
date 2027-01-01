@@ -9,14 +9,18 @@ import '../providers/app_state_provider.dart';
 import '../screens_auth/paywall_screen.dart';
 import '../screens_tools/bg_remover_screen.dart';
 import '../screens_tools/photo_editor_screen.dart';
+import '../services/remote_catalog_service.dart';
 import '../widgets/before_after_slider.dart';
 import '../widgets/offer_timer_pill.dart';
 import 'ai_videos_screen.dart';
+import 'my_creations_screen.dart';
+import 'profile_screen.dart';
 
 class _StylePreset {
   final String title;
   final String badge;
   final String assetPath;
+  final int remoteIndex;
   final AiToolType? tool;
   final int? videoTemplateIndex;
   final List<Color> fallbackGradient;
@@ -27,6 +31,7 @@ class _StylePreset {
     required this.title,
     required this.badge,
     required this.assetPath,
+    this.remoteIndex = 0,
     this.tool,
     this.videoTemplateIndex,
     required this.fallbackGradient,
@@ -57,82 +62,185 @@ class _HomeScreenState extends State<HomeScreen> {
   final ScrollController _scrollController = ScrollController();
   bool _showScrollTop = false;
 
-  static final List<_CategoryGroup> _allCategories = _generateHundredPlusPhotoCategories();
+  static final List<_CategoryGroup> _allCategories = _buildUpFotoCategories();
 
-  static List<_CategoryGroup> _generateHundredPlusPhotoCategories() {
-    final categoryNames = [
-      'Magic Videos 🎬',
-      'Popular 🔥',
-      'Trending 🔥',
-      'AI Aesthetics 🌈',
-      'Artistic 🎨',
-      'Winter Vibe ❄️',
-      'New Year & Festive 🎉',
-      'Polaroid Style 📸',
-      'Fantasy & Royal 👑',
-      'Anime World 🦄',
-      'Fashion Elite 👔',
-      'Classic Studio 🎞️',
+  static List<_CategoryGroup> _buildUpFotoCategories() {
+    return [
+      _CategoryGroup(
+        heading: 'Magic Videos 🎬',
+        items: [
+          _StylePreset(
+            title: 'Rose Moment 🌷',
+            badge: 'HOT',
+            assetPath: 'assets/images/p1.jpg',
+            remoteIndex: 0,
+            videoTemplateIndex: 0,
+            fallbackGradient: const [Color(0xFF8B5CF6), Color(0xFFEC4899)],
+          ),
+          _StylePreset(
+            title: 'Spark Kiss ✨',
+            badge: 'HOT',
+            assetPath: 'assets/images/p2.jpg',
+            remoteIndex: 1,
+            videoTemplateIndex: 1,
+            fallbackGradient: const [Color(0xFF06B6D4), Color(0xFF3B82F6)],
+          ),
+          _StylePreset(
+            title: 'Say Hi 👋',
+            badge: 'TOP',
+            assetPath: 'assets/images/p3.jpg',
+            remoteIndex: 2,
+            videoTemplateIndex: 2,
+            fallbackGradient: const [Color(0xFF10B981), Color(0xFF059669)],
+          ),
+          _StylePreset(
+            title: 'Vivaah Royal 👰',
+            badge: 'NEW',
+            assetPath: 'assets/images/p4.jpg',
+            remoteIndex: 3,
+            videoTemplateIndex: 3,
+            fallbackGradient: const [Color(0xFFF59E0B), Color(0xFFEF4444)],
+          ),
+        ],
+      ),
+      _CategoryGroup(
+        heading: 'Popular 🔥',
+        items: [
+          _StylePreset(
+            title: '4K Split Fix',
+            badge: 'HOT',
+            assetPath: 'assets/images/p2.jpg',
+            remoteIndex: 1,
+            tool: AiToolType.enhance,
+            fallbackGradient: const [Color(0xFF8B5CF6), Color(0xFFEC4899)],
+            showSplitEffect: true,
+          ),
+          _StylePreset(
+            title: '3D Cartoon AI',
+            badge: 'AI',
+            assetPath: 'assets/images/p3.jpg',
+            remoteIndex: 2,
+            tool: AiToolType.aiArt,
+            fallbackGradient: const [Color(0xFFF59E0B), Color(0xFFEF4444)],
+            showSplitEffect: true,
+          ),
+          _StylePreset(
+            title: 'Glam Portrait',
+            badge: 'PRO',
+            assetPath: 'assets/images/p1.jpg',
+            remoteIndex: 0,
+            tool: AiToolType.beautify,
+            fallbackGradient: const [Color(0xFFEC4899), Color(0xFF8B5CF6)],
+            showSplitEffect: true,
+          ),
+          _StylePreset(
+            title: 'Passport ID Pro',
+            badge: 'ID',
+            assetPath: 'assets/images/p6.jpg',
+            remoteIndex: 5,
+            tool: AiToolType.passportPhoto,
+            fallbackGradient: const [Color(0xFF2563EB), Color(0xFF06B6D4)],
+          ),
+        ],
+      ),
+      _CategoryGroup(
+        heading: 'Trending 🔥',
+        items: [
+          _StylePreset(
+            title: 'Studio Gentleman',
+            badge: 'TOP',
+            assetPath: 'assets/images/p4.jpg',
+            remoteIndex: 3,
+            tool: AiToolType.aiRetouch,
+            fallbackGradient: const [Color(0xFF334155), Color(0xFF09090B)],
+          ),
+          _StylePreset(
+            title: '90s Anime',
+            badge: 'RETRO',
+            assetPath: 'assets/images/p5.jpg',
+            remoteIndex: 4,
+            tool: AiToolType.aiArt,
+            fallbackGradient: const [Color(0xFFF43F5E), Color(0xFFFB923C)],
+          ),
+          _StylePreset(
+            title: 'Super Clarity',
+            badge: '4K',
+            assetPath: 'assets/images/p2.jpg',
+            remoteIndex: 1,
+            tool: AiToolType.improveClarity,
+            fallbackGradient: const [Color(0xFF1E3A8A), Color(0xFF38BDF8)],
+            showSplitEffect: true,
+          ),
+        ],
+      ),
+      _CategoryGroup(
+        heading: 'AI Aesthetics 🌈',
+        items: [
+          _StylePreset(
+            title: 'Anime Princess',
+            badge: 'HOT',
+            assetPath: 'assets/images/p5.jpg',
+            remoteIndex: 4,
+            tool: AiToolType.aiArt,
+            fallbackGradient: const [Color(0xFFEC4899), Color(0xFFF472B6)],
+          ),
+          _StylePreset(
+            title: 'Pixar 3D Art',
+            badge: 'NEW',
+            assetPath: 'assets/images/p3.jpg',
+            remoteIndex: 2,
+            tool: AiToolType.aiArt,
+            fallbackGradient: const [Color(0xFFD97706), Color(0xFF78350F)],
+          ),
+          _StylePreset(
+            title: 'Neon Glow',
+            badge: 'PRO',
+            assetPath: 'assets/images/p2.jpg',
+            remoteIndex: 1,
+            tool: AiToolType.aiEditor,
+            fallbackGradient: const [Color(0xFF312E81), Color(0xFF1E1B4B)],
+          ),
+        ],
+      ),
+      _CategoryGroup(
+        heading: 'Polaroid Style 📸',
+        items: [
+          _StylePreset(
+            title: 'Memory Frame',
+            badge: 'SNAP',
+            assetPath: 'assets/images/p1.jpg',
+            remoteIndex: 0,
+            tool: AiToolType.aiRestore,
+            fallbackGradient: const [Color(0xFF991B1B), Color(0xFFB45309)],
+            isPolaroidFrame: true,
+          ),
+          _StylePreset(
+            title: 'Classic Restore',
+            badge: 'OLD',
+            assetPath: 'assets/images/p4.jpg',
+            remoteIndex: 3,
+            tool: AiToolType.colorize,
+            fallbackGradient: const [Color(0xFFD97706), Color(0xFF111827)],
+            isPolaroidFrame: true,
+          ),
+          _StylePreset(
+            title: 'Corporate Headshot',
+            badge: 'ID',
+            assetPath: 'assets/images/p6.jpg',
+            remoteIndex: 5,
+            tool: AiToolType.passportPhoto,
+            fallbackGradient: const [Color(0xFF334155), Color(0xFF09090B)],
+            isPolaroidFrame: true,
+          ),
+        ],
+      ),
     ];
-
-    final styleTemplates = [
-      {'t': '4K Split Fix', 'b': 'HOT', 'tool': AiToolType.enhance, 'split': true, 'pol': false},
-      {'t': 'Glam Portrait', 'b': 'PRO', 'tool': AiToolType.beautify, 'split': true, 'pol': false},
-      {'t': '3D Cartoon AI', 'b': 'AI', 'tool': AiToolType.aiArt, 'split': false, 'pol': false},
-      {'t': 'Passport ID Pro', 'b': 'ID', 'tool': AiToolType.passportPhoto, 'split': false, 'pol': false},
-      {'t': 'Old Colorize', 'b': 'TOP', 'tool': AiToolType.colorize, 'split': true, 'pol': false},
-      {'t': 'Pencil Sketch', 'b': 'ART', 'tool': AiToolType.pencilSketch, 'split': false, 'pol': false},
-      {'t': 'Polaroid Snap', 'b': 'SNAP', 'tool': AiToolType.aiRetouch, 'split': false, 'pol': true},
-      {'t': 'Super Clarity', 'b': '4K', 'tool': AiToolType.improveClarity, 'split': false, 'pol': false},
-      {'t': 'Studio B&W', 'b': 'MONO', 'tool': AiToolType.aiEditor, 'split': false, 'pol': false},
-    ];
-
-    final List<_CategoryGroup> groups = [];
-    int imgCounter = 1;
-
-    for (int c = 0; c < categoryNames.length; c++) {
-      final heading = categoryNames[c];
-      final isVideoCat = c == 0;
-      final List<_StylePreset> presets = [];
-
-      for (int s = 0; s < styleTemplates.length; s++) {
-        final st = styleTemplates[(s + c) % styleTemplates.length];
-        final pIdx = ((imgCounter - 1) % 50) + 1;
-        imgCounter++;
-
-        if (isVideoCat) {
-          final vIdx = s % AiVideosScreen.templates.length;
-          presets.add(
-            _StylePreset(
-              title: AiVideosScreen.templates[vIdx].title,
-              badge: 'VIDEO',
-              assetPath: 'assets/images/p$pIdx.jpg',
-              videoTemplateIndex: vIdx,
-              fallbackGradient: const [Color(0xFF8B5CF6), Color(0xFFEC4899)],
-            ),
-          );
-        } else {
-          presets.add(
-            _StylePreset(
-              title: st['t'] as String,
-              badge: st['b'] as String,
-              assetPath: 'assets/images/p$pIdx.jpg',
-              tool: st['tool'] as AiToolType,
-              fallbackGradient: const [Color(0xFF1E293B), Color(0xFF4C1D95)],
-              isPolaroidFrame: heading.contains('Polaroid') || (st['pol'] as bool),
-              showSplitEffect: st['split'] as bool,
-            ),
-          );
-        }
-      }
-      groups.add(_CategoryGroup(heading: heading, items: presets));
-    }
-    return groups; // 12 Categories x 9 Styles = 108 Photo & Video Cards!
   }
 
   @override
   void initState() {
     super.initState();
+    _syncLiveAssets();
     _scrollController.addListener(() {
       if (_scrollController.offset > 350 && !_showScrollTop) {
         setState(() => _showScrollTop = true);
@@ -140,6 +248,11 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() => _showScrollTop = false);
       }
     });
+  }
+
+  Future<void> _syncLiveAssets() async {
+    await RemoteCatalogService.syncCatalog();
+    if (mounted) setState(() {});
   }
 
   @override
@@ -183,65 +296,106 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _showSourceSelector(AiToolType toolType) {
+  // UpFoto-style Interactive Demo Sheet (Shows Before/After Demo Preview + Elevated Gallery/Camera Buttons)
+  void _openToolDemoSheet(
+    AiToolType toolType, {
+    String? customTitle,
+    String? demoAsset,
+  }) {
+    final info = AiToolModel.fromType(toolType);
+    final title = customTitle ?? info.title;
+
     showModalBottomSheet(
       context: context,
       backgroundColor: AppTheme.bgCardDark,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppTheme.borderSubtle,
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Select Photo Source',
-              style: TextStyle(
-                color: AppTheme.textPrimary,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildSourceTile(
-                    icon: Icons.photo_library_rounded,
-                    label: 'Phone Gallery',
-                    colors: const [AppTheme.neonPurple, AppTheme.neonPink],
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _pickAndLaunchTool(toolType, source: ImageSource.gallery);
-                    },
-                  ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 34),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppTheme.borderSubtle,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: _buildSourceTile(
-                    icon: Icons.camera_alt_rounded,
-                    label: 'Take Selfie',
-                    colors: const [AppTheme.neonCyan, Color(0xFF3B82F6)],
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _pickAndLaunchTool(toolType, source: ImageSource.camera);
-                    },
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+                    onPressed: () => Navigator.pop(ctx),
                   ),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(width: 44),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // Live Before/After Demo Preview Card (Just like UpFoto!)
+              BeforeAfterSlider(
+                height: 260,
+                autoAnimateDemo: true,
+                demoAssetPath: demoAsset ?? 'assets/images/p1.jpg',
+                demoTitle: '',
+                demoSubtitle: '',
+              ),
+              const SizedBox(height: 22),
+
+              const Text(
+                'Select Photo Source',
+                style: TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildSourceTile(
+                      icon: Icons.photo_library_rounded,
+                      label: 'Phone Gallery',
+                      colors: const [AppTheme.neonPurple, AppTheme.neonPink],
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _pickAndLaunchTool(toolType, source: ImageSource.gallery);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: _buildSourceTile(
+                      icon: Icons.camera_alt_rounded,
+                      label: 'Take Selfie',
+                      colors: const [AppTheme.neonCyan, Color(0xFF3B82F6)],
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _pickAndLaunchTool(toolType, source: ImageSource.camera);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
         ),
       ),
     );
@@ -260,12 +414,12 @@ class _HomeScreenState extends State<HomeScreen> {
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [
-              colors.first.withValues(alpha: 0.22),
-              colors.last.withValues(alpha: 0.12),
+              colors.first.withValues(alpha: 0.25),
+              colors.last.withValues(alpha: 0.14),
             ],
           ),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: colors.first.withValues(alpha: 0.5)),
+          border: Border.all(color: colors.first.withValues(alpha: 0.6)),
         ),
         child: Column(
           children: [
@@ -282,7 +436,7 @@ class _HomeScreenState extends State<HomeScreen> {
               label,
               style: const TextStyle(
                 color: AppTheme.textPrimary,
-                fontSize: 14,
+                fontSize: 14.5,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -301,7 +455,7 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => SizedBox(
-        height: MediaQuery.of(context).size.height * 0.75,
+        height: MediaQuery.of(context).size.height * 0.72,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           child: Column(
@@ -344,12 +498,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       onTap: () {
                         Navigator.pop(ctx);
                         if (item.videoTemplateIndex != null) {
+                          final vList = AiVideosScreen.templates;
                           AiVideosScreen.openTemplatePreview(
                             context,
-                            AiVideosScreen.templates[item.videoTemplateIndex!],
+                            vList[item.videoTemplateIndex! % vList.length],
                           );
                         } else if (item.tool != null) {
-                          _showSourceSelector(item.tool!);
+                          _openToolDemoSheet(
+                            item.tool!,
+                            customTitle: item.title,
+                            demoAsset: item.assetPath,
+                          );
                         }
                       },
                     );
@@ -434,10 +593,11 @@ class _HomeScreenState extends State<HomeScreen> {
       body: SafeArea(
         child: SingleChildScrollView(
           controller: _scrollController,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Top Luxury Header with Creations & Settings Icons (like UpFoto's top-right icon)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -453,69 +613,116 @@ class _HomeScreenState extends State<HomeScreen> {
                                 gradient: AppTheme.primaryGradient,
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const Icon(Icons.auto_awesome, color: Colors.white, size: 16),
+                              child: const Icon(Icons.auto_awesome, color: Colors.white, size: 15),
                             ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              AppConstants.appShortName,
-                              style: TextStyle(
-                                color: AppTheme.textPrimary,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
+                            const SizedBox(width: 7),
+                            const Flexible(
+                              child: Text(
+                                AppConstants.appShortName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: AppTheme.textPrimary,
+                                  fontSize: 18.5,
+                                  fontWeight: FontWeight.w900,
+                                ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 2),
                         Text(
                           appState.isProUser
                               ? 'PRO VIP • Unlimited 4K Studio'
                               : 'Free Plan • ${appState.remainingFreeEdits} edits left today',
                           style: TextStyle(
                             color: appState.isProUser ? AppTheme.goldAccent : AppTheme.textSecondary,
-                            fontSize: 11.5,
+                            fontSize: 11,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  if (!appState.isProUser)
-                    OfferTimerPill(onTap: _openPaywall)
-                  else
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        gradient: AppTheme.proGoldGradient,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.diamond_rounded, color: Colors.white, size: 15),
-                          SizedBox(width: 4),
-                          Text(
-                            'PRO',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w900,
-                            ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!appState.isProUser)
+                        OfferTimerPill(onTap: _openPaywall)
+                      else
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            gradient: AppTheme.proGoldGradient,
+                            borderRadius: BorderRadius.circular(20),
                           ),
-                        ],
+                          child: const Row(
+                            children: [
+                              Icon(Icons.diamond_rounded, color: Colors.white, size: 14),
+                              SizedBox(width: 4),
+                              Text(
+                                'PRO',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(width: 6),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const MyCreationsScreen()),
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppTheme.bgCardElevated,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppTheme.borderSubtle),
+                          ),
+                          child: const Icon(Icons.photo_library_outlined, color: Colors.white, size: 18),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 6),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppTheme.bgCardElevated,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppTheme.borderSubtle),
+                          ),
+                          child: const Icon(Icons.settings_outlined, color: Colors.white, size: 18),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
               const SizedBox(height: 14),
 
+              // Hero Before/After Showcase Banner
               const BeforeAfterSlider(height: 235, autoAnimateDemo: true),
               const SizedBox(height: 14),
 
+              // UpFoto-Style White "Enhance" Button & Dark "Beautify" Button
               Row(
                 children: [
                   Expanded(
                     child: SizedBox(
-                      height: 54,
+                      height: 56,
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
@@ -525,12 +732,15 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           elevation: 0,
                         ),
-                        onPressed: () => _showSourceSelector(AiToolType.enhance),
+                        onPressed: () => _openToolDemoSheet(
+                          AiToolType.enhance,
+                          demoAsset: 'assets/images/p1.jpg',
+                        ),
                         icon: const Icon(Icons.auto_awesome, color: Colors.black, size: 22),
                         label: const Text(
                           'Enhance',
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 16.5,
                             fontWeight: FontWeight.w800,
                             color: Colors.black,
                           ),
@@ -541,7 +751,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: SizedBox(
-                      height: 54,
+                      height: 56,
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.bgCardElevated,
@@ -552,12 +762,15 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           elevation: 0,
                         ),
-                        onPressed: () => _showSourceSelector(AiToolType.beautify),
+                        onPressed: () => _openToolDemoSheet(
+                          AiToolType.beautify,
+                          demoAsset: 'assets/images/p2.jpg',
+                        ),
                         icon: const Icon(Icons.face_retouching_natural, color: Colors.white, size: 22),
                         label: const Text(
                           'Beautify',
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 16.5,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),
@@ -569,6 +782,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 18),
 
+              // 2-Row Compact 10-Icon Grid
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -590,7 +804,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           AiVideosScreen.templates.first,
                         );
                       } else {
-                        _showSourceSelector(item['tool'] as AiToolType);
+                        _openToolDemoSheet(item['tool'] as AiToolType);
                       }
                     },
                     child: Stack(
@@ -654,6 +868,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 22),
 
+              // All Style Categories
               ..._allCategories.map((cat) {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 22),
@@ -678,12 +893,17 @@ class _HomeScreenState extends State<HomeScreen> {
                               width: 126,
                               onTap: () {
                                 if (preset.videoTemplateIndex != null) {
+                                  final vList = AiVideosScreen.templates;
                                   AiVideosScreen.openTemplatePreview(
                                     context,
-                                    AiVideosScreen.templates[preset.videoTemplateIndex!],
+                                    vList[preset.videoTemplateIndex! % vList.length],
                                   );
                                 } else if (preset.tool != null) {
-                                  _showSourceSelector(preset.tool!);
+                                  _openToolDemoSheet(
+                                    preset.tool!,
+                                    customTitle: preset.title,
+                                    demoAsset: preset.assetPath,
+                                  );
                                 }
                               },
                             );
@@ -749,6 +969,11 @@ class _HomeScreenState extends State<HomeScreen> {
     required double width,
     required VoidCallback onTap,
   }) {
+    final liveUrls = RemoteCatalogService.liveImageUrls;
+    final String? networkImg = liveUrls.isNotEmpty
+        ? liveUrls[preset.remoteIndex % liveUrls.length]
+        : null;
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -764,16 +989,15 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset(
-                preset.assetPath,
-                fit: BoxFit.cover,
-                alignment: Alignment.topCenter,
-                errorBuilder: (_, __, ___) => Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: preset.fallbackGradient),
-                  ),
-                ),
-              ),
+              if (networkImg != null)
+                Image.network(
+                  networkImg,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                  errorBuilder: (_, __, ___) => _buildAssetImage(preset),
+                )
+              else
+                _buildAssetImage(preset),
 
               if (preset.showSplitEffect)
                 Align(
@@ -858,6 +1082,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAssetImage(_StylePreset preset) {
+    return Image.asset(
+      preset.assetPath,
+      fit: BoxFit.cover,
+      alignment: Alignment.topCenter,
+      errorBuilder: (_, __, ___) => Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: preset.fallbackGradient),
         ),
       ),
     );
