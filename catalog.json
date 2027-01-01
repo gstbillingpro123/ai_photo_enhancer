@@ -1,0 +1,37 @@
+{
+  "hero_image": "https://githubusercontent.com",
+  "videos": [
+    {
+      "title": "Rose Moment 🌷",
+      "badge": "HOT",
+      "subtitle": "Romantic portrait with smiling & drifting rose petals.",
+      "veoPrompt": "Cinematic 4k video of the person smiling warmly toward the camera while soft pink rose petals drift around in golden hour studio lighting.",
+      "videoUrl": "https://githubusercontent.com",
+      "posterUrl": "https://githubusercontent.com"
+    },
+    {
+      "title": "Spark Kiss ✨",
+      "badge": "HOT",
+      "subtitle": "Celebratory night lights & warm joyful expression.",
+      "veoPrompt": "Cinematic 4k portrait video of the person laughing joyfully as golden fireworks and warm bokeh sparkles glow in the evening background.",
+      "videoUrl": "https://githubusercontent.com",
+      "posterUrl": "https://githubusercontent.com"
+    },
+    {
+      "title": "Say Hi 👋",
+      "badge": "TOP",
+      "subtitle": "Watch your photo wave hello warmly to the camera.",
+      "veoPrompt": "Realistic 4k video of the person smiling brightly and raising one hand to wave a friendly hello at the camera with natural blinking.",
+      "videoUrl": "https://githubusercontent.com",
+      "posterUrl": "https://githubusercontent.com"
+    },
+    {
+      "title": "Vivaah Royal 👰",
+      "badge": "NEW",
+      "subtitle": "Royal wedding portrait brought to life with graceful motion.",
+      "veoPrompt": "Cinematic royal wedding portrait video, subject smiles gracefully with gentle wind moving hair and attire, warm golden lighting.",
+      "videoUrl": "https://githubusercontent.com",
+      "posterUrl": "https://githubusercontent.com"
+    }
+  ]
+}
