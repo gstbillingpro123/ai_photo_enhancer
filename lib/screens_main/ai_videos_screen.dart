@@ -14,6 +14,7 @@ import '../config/app_constants.dart';
 import '../config/app_theme.dart';
 import '../providers/app_state_provider.dart';
 import '../screens_auth/paywall_screen.dart';
+import '../services/remote_catalog_service.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/offer_timer_pill.dart';
 
@@ -26,6 +27,8 @@ class VideoTemplateModel {
   final String veoPrompt;
   final String videoAssetPath;
   final String posterAssetPath;
+  final String? networkVideoUrl;
+  final String? networkPosterUrl;
   final VideoParticleType particleType;
   final List<Color> fallbackGradient;
 
@@ -36,6 +39,8 @@ class VideoTemplateModel {
     required this.veoPrompt,
     required this.videoAssetPath,
     required this.posterAssetPath,
+    this.networkVideoUrl,
+    this.networkPosterUrl,
     this.particleType = VideoParticleType.goldSparkles,
     required this.fallbackGradient,
   });
@@ -44,112 +49,73 @@ class VideoTemplateModel {
 class AiVideosScreen extends StatefulWidget {
   const AiVideosScreen({super.key});
 
-  static final List<VideoTemplateModel> templates = _buildTemplates();
+  static List<VideoTemplateModel> get templates {
+    final List<VideoTemplateModel> combined = [];
 
-  static List<VideoTemplateModel> _buildTemplates() {
-    final baseList = [
-      {
-        'title': 'Rose Moment 🌷',
-        'badge': 'HOT',
-        'sub': 'Romantic portrait with smiling & drifting rose petals.',
-        'prompt': 'Cinematic 4k video of the person smiling warmly toward the camera while soft pink rose petals drift around in golden hour studio lighting.',
-        'v': 'assets/videos/v1.mp4',
-        'p': 'assets/images/p1.jpg',
-        'pt': VideoParticleType.rosePetals,
-        'g': [const Color(0xFFEC4899), const Color(0xFF8B5CF6)],
-      },
-      {
-        'title': 'Spark Kiss ✨',
-        'badge': 'HOT',
-        'sub': 'Celebratory night lights & warm joyful expression.',
-        'prompt': 'Cinematic 4k portrait video of the person laughing joyfully as golden fireworks and warm bokeh sparkles glow in the evening background.',
-        'v': 'assets/videos/v2.mp4',
-        'p': 'assets/images/p2.jpg',
-        'pt': VideoParticleType.goldSparkles,
-        'g': [const Color(0xFF1E3A8A), const Color(0xFFEC4899)],
-      },
-      {
-        'title': 'Say Hi 👋',
-        'badge': 'TOP',
-        'sub': 'Watch your photo wave hello warmly to the camera.',
-        'prompt': 'Realistic 4k video of the person smiling brightly and raising one hand to wave a friendly hello at the camera with natural blinking.',
-        'v': 'assets/videos/v3.mp4',
-        'p': 'assets/images/p3.jpg',
-        'pt': VideoParticleType.goldSparkles,
-        'g': [const Color(0xFF10B981), const Color(0xFF059669)],
-      },
-      {
-        'title': 'Vivaah Royal 👰',
-        'badge': 'NEW',
-        'sub': 'Royal wedding portrait brought to life with graceful motion.',
-        'prompt': 'Cinematic royal wedding portrait video, subject smiles gracefully with gentle wind moving hair and attire, warm golden lighting.',
-        'v': 'assets/videos/v4.mp4',
-        'p': 'assets/images/p4.jpg',
-        'pt': VideoParticleType.rosePetals,
-        'g': [const Color(0xFF991B1B), const Color(0xFFD97706)],
-      },
-      {
-        'title': 'Wild Ski 🏂',
-        'badge': 'AI',
-        'sub': 'Epic snowy mountain adventure with falling snow.',
-        'prompt': 'Dynamic cinematic 4k video of the person in a snowy mountain landscape, smiling with excitement as snowflakes fall gently around.',
-        'v': 'assets/videos/v5.mp4',
-        'p': 'assets/images/p5.jpg',
-        'pt': VideoParticleType.snowFlakes,
-        'g': [const Color(0xFF0284C7), const Color(0xFF1E293B)],
-      },
-      {
-        'title': 'Fairy Glow 🧚',
-        'badge': 'VIP',
-        'sub': 'Magical golden sunlight & dreamy hair movement.',
-        'prompt': 'Dreamy 4k cinematic portrait video with golden sunbeams, gentle breeze moving hair softly, warm radiant smile and light particles.',
-        'v': 'assets/videos/v6.mp4',
-        'p': 'assets/images/p6.jpg',
-        'pt': VideoParticleType.goldSparkles,
-        'g': [const Color(0xFFD97706), const Color(0xFF92400E)],
-      },
-      {
-        'title': 'VIP Walk 😎',
-        'badge': 'PRO',
-        'sub': 'Red-carpet fashion confidence & camera flash.',
-        'prompt': 'Fashion editorial 4k video of the subject posing confidently on a luxury red carpet with subtle camera flashes and smooth zoom.',
-        'v': 'assets/videos/v7.mp4',
-        'p': 'assets/images/p7.jpg',
-        'pt': VideoParticleType.goldSparkles,
-        'g': [const Color(0xFF0F172A), const Color(0xFF4F46E5)],
-      },
-      {
-        'title': 'Sakura Breeze 🌸',
-        'badge': '',
-        'sub': 'Spring cherry blossom breeze & peaceful smile.',
-        'prompt': 'Ultra realistic 4k video of the person smiling serenely outdoors under blooming cherry blossom trees while soft sakura petals float.',
-        'v': 'assets/videos/v8.mp4',
-        'p': 'assets/images/p8.jpg',
-        'pt': VideoParticleType.rosePetals,
-        'g': [const Color(0xFFF472B6), const Color(0xFFEC4899)],
-      },
+    // 1. Auto-synced live videos uploaded to GitHub assets/videos/ (No rebuild needed!)
+    for (final rv in RemoteCatalogService.liveVideos) {
+      combined.add(
+        VideoTemplateModel(
+          title: rv.title,
+          badge: rv.badge,
+          subtitle: rv.subtitle,
+          veoPrompt: rv.veoPrompt,
+          videoAssetPath: 'assets/videos/v1.mp4',
+          posterAssetPath: 'assets/images/p1.jpg',
+          networkVideoUrl: rv.videoUrl,
+          networkPosterUrl: rv.posterUrl.isNotEmpty ? rv.posterUrl : null,
+          particleType: VideoParticleType.goldSparkles,
+          fallbackGradient: const [Color(0xFFEC4899), Color(0xFF8B5CF6)],
+        ),
+      );
+    }
+
+    // 2. Built-in default templates
+    final builtIns = [
+      const VideoTemplateModel(
+        title: 'Rose Moment 🌷',
+        badge: 'HOT',
+        subtitle: 'Romantic portrait with smiling & drifting rose petals.',
+        veoPrompt: 'Cinematic 4k video of the person smiling warmly toward the camera while soft pink rose petals drift around in golden hour studio lighting.',
+        videoAssetPath: 'assets/videos/v1.mp4',
+        posterAssetPath: 'assets/images/p1.jpg',
+        particleType: VideoParticleType.rosePetals,
+        fallbackGradient: [Color(0xFFEC4899), Color(0xFF8B5CF6)],
+      ),
+      const VideoTemplateModel(
+        title: 'Spark Kiss ✨',
+        badge: 'HOT',
+        subtitle: 'Celebratory night lights & warm joyful expression.',
+        veoPrompt: 'Cinematic 4k portrait video of the person laughing joyfully as golden fireworks and warm bokeh sparkles glow in the evening background.',
+        videoAssetPath: 'assets/videos/v2.mp4',
+        posterAssetPath: 'assets/images/p2.jpg',
+        particleType: VideoParticleType.goldSparkles,
+        fallbackGradient: [Color(0xFF1E3A8A), Color(0xFFEC4899)],
+      ),
+      const VideoTemplateModel(
+        title: 'Say Hi 👋',
+        badge: 'TOP',
+        subtitle: 'Watch your photo wave hello warmly to the camera.',
+        veoPrompt: 'Realistic 4k video of the person smiling brightly and raising one hand to wave a friendly hello at the camera with natural blinking.',
+        videoAssetPath: 'assets/videos/v3.mp4',
+        posterAssetPath: 'assets/images/p3.jpg',
+        particleType: VideoParticleType.goldSparkles,
+        fallbackGradient: [Color(0xFF10B981), Color(0xFF059669)],
+      ),
+      const VideoTemplateModel(
+        title: 'Vivaah Royal 👰',
+        badge: 'NEW',
+        subtitle: 'Royal wedding portrait brought to life with graceful motion.',
+        veoPrompt: 'Cinematic royal wedding portrait video, subject smiles gracefully with gentle wind moving hair and attire, warm golden lighting.',
+        videoAssetPath: 'assets/videos/v4.mp4',
+        posterAssetPath: 'assets/images/p4.jpg',
+        particleType: VideoParticleType.rosePetals,
+        fallbackGradient: [Color(0xFF991B1B), Color(0xFFD97706)],
+      ),
     ];
 
-    final editions = ['', '4K Studio', 'Gold Edition', 'Cinema Pro', 'Royal Luxe'];
-    final List<VideoTemplateModel> out = [];
-    for (final ed in editions) {
-      for (final b in baseList) {
-        final rawTitle = b['title'] as String;
-        out.add(
-          VideoTemplateModel(
-            title: ed.isEmpty ? rawTitle : '$rawTitle • $ed',
-            badge: ed.isEmpty ? (b['badge'] as String) : '4K',
-            subtitle: b['sub'] as String,
-            veoPrompt: b['prompt'] as String,
-            videoAssetPath: b['v'] as String,
-            posterAssetPath: b['p'] as String,
-            particleType: b['pt'] as VideoParticleType,
-            fallbackGradient: b['g'] as List<Color>,
-          ),
-        );
-      }
-    }
-    return out;
+    combined.addAll(builtIns);
+    return combined;
   }
 
   static void openTemplatePreview(BuildContext context, VideoTemplateModel template) {
@@ -172,6 +138,7 @@ class _AiVideosScreenState extends State<AiVideosScreen> {
   @override
   void initState() {
     super.initState();
+    _refreshFromCloud();
     _scrollController.addListener(() {
       if (_scrollController.offset > 350 && !_showScrollTop) {
         setState(() => _showScrollTop = true);
@@ -179,6 +146,11 @@ class _AiVideosScreenState extends State<AiVideosScreen> {
         setState(() => _showScrollTop = false);
       }
     });
+  }
+
+  Future<void> _refreshFromCloud() async {
+    await RemoteCatalogService.syncCatalog();
+    if (mounted) setState(() {});
   }
 
   @override
@@ -190,6 +162,7 @@ class _AiVideosScreenState extends State<AiVideosScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppStateProvider>();
+    final items = AiVideosScreen.templates;
 
     return Scaffold(
       floatingActionButton: _showScrollTop
@@ -253,114 +226,123 @@ class _AiVideosScreenState extends State<AiVideosScreen> {
             ),
         ],
       ),
-      body: GridView.builder(
-        controller: _scrollController,
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
-        itemCount: AiVideosScreen.templates.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 14,
-          childAspectRatio: 0.72,
-        ),
-        itemBuilder: (context, index) {
-          final item = AiVideosScreen.templates[index];
-          return GestureDetector(
-            onTap: () => AiVideosScreen.openTemplatePreview(context, item),
-            child: Container(
-              decoration: BoxDecoration(
-                color: AppTheme.bgCardDark,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white12),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(19),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _LiveAssetVideoOrPosterCard(template: item),
-                    if (item.badge.isNotEmpty)
+      body: RefreshIndicator(
+        onRefresh: _refreshFromCloud,
+        child: GridView.builder(
+          controller: _scrollController,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
+          itemCount: items.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 14,
+            childAspectRatio: 0.72,
+          ),
+          itemBuilder: (context, index) {
+            final item = items[index];
+            return GestureDetector(
+              onTap: () => AiVideosScreen.openTemplatePreview(context, item),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: AppTheme.bgCardDark,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white12),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(19),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _LiveVideoOrPosterCard(template: item),
+                      if (item.badge.isNotEmpty)
+                        Positioned(
+                          top: 10,
+                          left: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: item.badge == 'HOT' ? AppTheme.neonPink : AppTheme.goldAccent,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              item.badge,
+                              style: TextStyle(
+                                color: item.badge == 'HOT' ? Colors.white : Colors.black,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ),
                       Positioned(
-                        top: 10,
-                        left: 10,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.fromLTRB(12, 26, 12, 12),
                           decoration: BoxDecoration(
-                            color: item.badge == 'HOT' ? AppTheme.neonPink : AppTheme.goldAccent,
-                            borderRadius: BorderRadius.circular(8),
+                            gradient: LinearGradient(
+                              colors: [
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: 0.92),
+                              ],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                            ),
                           ),
                           child: Text(
-                            item.badge,
-                            style: TextStyle(
-                              color: item.badge == 'HOT' ? Colors.white : Colors.black,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w900,
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
                       ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(12, 26, 12, 12),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.transparent,
-                              Colors.black.withValues(alpha: 0.92),
-                            ],
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                          ),
-                        ),
-                        child: Text(
-                          item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-class _LiveAssetVideoOrPosterCard extends StatefulWidget {
+class _LiveVideoOrPosterCard extends StatefulWidget {
   final VideoTemplateModel template;
-  const _LiveAssetVideoOrPosterCard({required this.template});
+  const _LiveVideoOrPosterCard({required this.template});
 
   @override
-  State<_LiveAssetVideoOrPosterCard> createState() =>
-      _LiveAssetVideoOrPosterCardState();
+  State<_LiveVideoOrPosterCard> createState() => _LiveVideoOrPosterCardState();
 }
 
-class _LiveAssetVideoOrPosterCardState
-    extends State<_LiveAssetVideoOrPosterCard> {
+class _LiveVideoOrPosterCardState extends State<_LiveVideoOrPosterCard> {
   VideoPlayerController? _controller;
   bool _videoReady = false;
 
   @override
   void initState() {
     super.initState();
-    _tryLoadAssetVideo();
+    _initVideo();
   }
 
-  Future<void> _tryLoadAssetVideo() async {
+  Future<void> _initVideo() async {
     try {
-      final ctrl = VideoPlayerController.asset(widget.template.videoAssetPath);
+      VideoPlayerController ctrl;
+      if (widget.template.networkVideoUrl != null &&
+          widget.template.networkVideoUrl!.isNotEmpty) {
+        ctrl = VideoPlayerController.networkUrl(
+          Uri.parse(widget.template.networkVideoUrl!),
+        );
+      } else {
+        ctrl = VideoPlayerController.asset(widget.template.videoAssetPath);
+      }
       await ctrl.initialize();
       await ctrl.setVolume(0);
       await ctrl.setLooping(true);
@@ -373,9 +355,7 @@ class _LiveAssetVideoOrPosterCardState
         _controller = ctrl;
         _videoReady = true;
       });
-    } catch (_) {
-      // Fallback smoothly to poster image if MP4 not yet uploaded
-    }
+    } catch (_) {}
   }
 
   @override
@@ -400,16 +380,15 @@ class _LiveAssetVideoOrPosterCardState
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.asset(
-          widget.template.posterAssetPath,
-          fit: BoxFit.cover,
-          alignment: Alignment.topCenter,
-          errorBuilder: (_, __, ___) => Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: widget.template.fallbackGradient),
-            ),
-          ),
-        ),
+        if (widget.template.networkPosterUrl != null)
+          Image.network(
+            widget.template.networkPosterUrl!,
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+            errorBuilder: (_, __, ___) => _buildFallbackAsset(),
+          )
+        else
+          _buildFallbackAsset(),
         Center(
           child: Container(
             padding: const EdgeInsets.all(10),
@@ -422,6 +401,19 @@ class _LiveAssetVideoOrPosterCardState
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildFallbackAsset() {
+    return Image.asset(
+      widget.template.posterAssetPath,
+      fit: BoxFit.cover,
+      alignment: Alignment.topCenter,
+      errorBuilder: (_, __, ___) => Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: widget.template.fallbackGradient),
+        ),
+      ),
     );
   }
 }
@@ -440,7 +432,7 @@ class _VideoTemplatePreviewScreenState extends State<VideoTemplatePreviewScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _animController;
   VideoPlayerController? _previewVideoController;
-  bool _hasRealAssetVideo = false;
+  bool _hasRealVideo = false;
 
   @override
   void initState() {
@@ -454,7 +446,15 @@ class _VideoTemplatePreviewScreenState extends State<VideoTemplatePreviewScreen>
 
   Future<void> _initPreviewVideo() async {
     try {
-      final ctrl = VideoPlayerController.asset(widget.template.videoAssetPath);
+      VideoPlayerController ctrl;
+      if (widget.template.networkVideoUrl != null &&
+          widget.template.networkVideoUrl!.isNotEmpty) {
+        ctrl = VideoPlayerController.networkUrl(
+          Uri.parse(widget.template.networkVideoUrl!),
+        );
+      } else {
+        ctrl = VideoPlayerController.asset(widget.template.videoAssetPath);
+      }
       await ctrl.initialize();
       await ctrl.setLooping(true);
       await ctrl.play();
@@ -464,7 +464,7 @@ class _VideoTemplatePreviewScreenState extends State<VideoTemplatePreviewScreen>
       }
       setState(() {
         _previewVideoController = ctrl;
-        _hasRealAssetVideo = true;
+        _hasRealVideo = true;
       });
     } catch (_) {}
   }
@@ -525,7 +525,7 @@ class _VideoTemplatePreviewScreenState extends State<VideoTemplatePreviewScreen>
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (_hasRealAssetVideo && _previewVideoController != null)
+                      if (_hasRealVideo && _previewVideoController != null)
                         FittedBox(
                           fit: BoxFit.cover,
                           child: SizedBox(
