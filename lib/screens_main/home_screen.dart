@@ -12,6 +12,7 @@ import '../screens_tools/photo_editor_screen.dart';
 import '../services/remote_catalog_service.dart';
 import '../widgets/before_after_slider.dart';
 import '../widgets/offer_timer_pill.dart';
+import '../widgets/watch_ad_dialog.dart';
 import 'ai_videos_screen.dart';
 import 'my_creations_screen.dart';
 import 'profile_screen.dart';
@@ -264,6 +265,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _pickAndLaunchTool(
     AiToolType toolType, {
     ImageSource source = ImageSource.gallery,
+    bool skipAd = false,
   }) async {
     final appState = context.read<AppStateProvider>();
     if (!appState.canPerformEdit) {
@@ -276,6 +278,17 @@ class _HomeScreenState extends State<HomeScreen> {
       imageQuality: 95,
     );
     if (picked == null || !mounted) return;
+
+    // Show "Watch an Ad" before creating for free users (just like UpFoto!)
+    if (!skipAd && !appState.isProUser) {
+      final info = AiToolModel.fromType(toolType);
+      final watched = await WatchAdGate.ensureAdWatchedOrPro(
+        context,
+        isProUser: appState.isProUser,
+        actionLabel: info.title,
+      );
+      if (!watched || !mounted) return;
+    }
 
     final file = File(picked.path);
     if (toolType == AiToolType.bgRemove) {
@@ -296,7 +309,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // UpFoto-style Interactive Demo Sheet (Shows Before/After Demo Preview + Elevated Gallery/Camera Buttons)
+  // UpFoto-style Demo Sheet with "Watch an Ad" & "Pro (No Ads)" buttons
   void _openToolDemoSheet(
     AiToolType toolType, {
     String? customTitle,
@@ -304,6 +317,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }) {
     final info = AiToolModel.fromType(toolType);
     final title = customTitle ?? info.title;
+    final isPro = context.read<AppStateProvider>().isProUser;
 
     showModalBottomSheet(
       context: context,
@@ -314,7 +328,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 34),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -326,7 +340,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -345,102 +359,146 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(width: 44),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
 
-              // Live Before/After Demo Preview Card (Just like UpFoto!)
               BeforeAfterSlider(
-                height: 260,
+                height: 245,
                 autoAnimateDemo: true,
                 demoAssetPath: demoAsset ?? 'assets/images/p1.jpg',
                 demoTitle: '',
                 demoSubtitle: '',
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 14),
 
               const Text(
-                'Select Photo Source',
+                '97.89% of photos achieved remarkable results',
                 style: TextStyle(
-                  color: AppTheme.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  color: AppTheme.goldAccent,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 14),
+
+              // UpFoto-Style Gradient "Create • Watch an ad" Button
+              GestureDetector(
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickAndLaunchTool(toolType, source: ImageSource.gallery);
+                },
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF8B5CF6)],
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.auto_awesome, color: Colors.white, size: 19),
+                          const SizedBox(width: 8),
+                          Text(
+                            title,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (!isPro) ...[
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Watch an ad',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // UpFoto-Style White "Pro • Better effect & no ads" Button + Camera Button
               Row(
                 children: [
                   Expanded(
-                    child: _buildSourceTile(
-                      icon: Icons.photo_library_rounded,
-                      label: 'Phone Gallery',
-                      colors: const [AppTheme.neonPurple, AppTheme.neonPink],
+                    flex: 3,
+                    child: GestureDetector(
                       onTap: () {
                         Navigator.pop(ctx);
-                        _pickAndLaunchTool(toolType, source: ImageSource.gallery);
+                        if (isPro) {
+                          _pickAndLaunchTool(toolType, source: ImageSource.gallery, skipAd: true);
+                        } else {
+                          _openPaywall();
+                        }
                       },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Pro $title',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.black,
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            const Text(
+                              'Better effect & no ads',
+                              style: TextStyle(
+                                color: Colors.black87,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: _buildSourceTile(
-                      icon: Icons.camera_alt_rounded,
-                      label: 'Take Selfie',
-                      colors: const [AppTheme.neonCyan, Color(0xFF3B82F6)],
+                    flex: 1,
+                    child: GestureDetector(
                       onTap: () {
                         Navigator.pop(ctx);
                         _pickAndLaunchTool(toolType, source: ImageSource.camera);
                       },
+                      child: Container(
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: AppTheme.bgCardElevated,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: AppTheme.borderSubtle),
+                        ),
+                        child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 26),
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSourceTile({
-    required IconData icon,
-    required String label,
-    required List<Color> colors,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              colors.first.withValues(alpha: 0.25),
-              colors.last.withValues(alpha: 0.14),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: colors.first.withValues(alpha: 0.6)),
-        ),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: colors),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: Colors.white, size: 26),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              label,
-              style: const TextStyle(
-                color: AppTheme.textPrimary,
-                fontSize: 14.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -530,7 +588,7 @@ class _HomeScreenState extends State<HomeScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Daily Free Limit Reached'),
         content: const Text(
-          'You have used all 3 free AI edits for today. Upgrade to Pro for unlimited 4K HD edits without watermark!',
+          'You have used all free AI edits for today. Upgrade to Pro for unlimited 4K HD edits without watermark or ads!',
           style: TextStyle(color: AppTheme.textSecondary),
         ),
         actions: [
@@ -597,7 +655,6 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top Luxury Header with Creations & Settings Icons (like UpFoto's top-right icon)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -713,11 +770,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 14),
 
-              // Hero Before/After Showcase Banner
               const BeforeAfterSlider(height: 235, autoAnimateDemo: true),
               const SizedBox(height: 14),
 
-              // UpFoto-Style White "Enhance" Button & Dark "Beautify" Button
               Row(
                 children: [
                   Expanded(
@@ -782,7 +837,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 18),
 
-              // 2-Row Compact 10-Icon Grid
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -868,7 +922,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 22),
 
-              // All Style Categories
               ..._allCategories.map((cat) {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 22),
