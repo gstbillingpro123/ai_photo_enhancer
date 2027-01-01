@@ -139,10 +139,10 @@ class ImageProcessorService {
     if (mask == null || mask.isEmpty) return false;
     int fgCount = 0;
     for (final v in mask) {
-      if (v > 0.45) fgCount++;
+      if (v > 0.35) fgCount++;
     }
     final ratio = fgCount / mask.length;
-    return ratio > 0.08 && ratio < 0.94;
+    return ratio > 0.06 && ratio < 0.95;
   }
 
   static Uint8List _runNativeImageEngine(_ProcessRequest req) {
@@ -161,7 +161,7 @@ class ImageProcessorService {
           req.bgColorValue,
         );
       } else {
-        cutResult = _smartFloodCutout(decoded, req.intensity, req.bgColorValue);
+        cutResult = _safeSubjectBackgroundCutout(decoded, req.intensity, req.bgColorValue);
       }
       if (req.applyWatermark) _drawFreeWatermark(cutResult);
       return Uint8List.fromList(img.encodePng(cutResult));
@@ -176,11 +176,11 @@ class ImageProcessorService {
           req.mlMask!,
           req.maskWidth,
           req.maskHeight,
-          0.50,
+          0.45,
           passportBg,
         );
       } else {
-        baseCut = _smartFloodCutout(decoded, 0.50, passportBg);
+        baseCut = _safeSubjectBackgroundCutout(decoded, 0.45, passportBg);
       }
       final passportOut = _formatPassportCard(baseCut);
       if (req.applyWatermark) _drawFreeWatermark(passportOut);
@@ -375,7 +375,7 @@ class ImageProcessorService {
     final h = src.height;
     final out = img.Image(width: w, height: h, numChannels: 4);
 
-    final double threshold = (0.30 + (sensitivity * 0.35)).clamp(0.25, 0.72);
+    final double threshold = (0.28 + (sensitivity * 0.34)).clamp(0.22, 0.68);
 
     final int customA = (bgColorValue >> 24) & 0xFF;
     final int customR = (bgColorValue >> 16) & 0xFF;
@@ -429,7 +429,8 @@ class ImageProcessorService {
     return out;
   }
 
-  static img.Image _smartFloodCutout(img.Image src, double sensitivity, int bgColorValue) {
+  // Protected Center-Subject Cutout (Never erases the main subject!)
+  static img.Image _safeSubjectBackgroundCutout(img.Image src, double sensitivity, int bgColorValue) {
     final w = src.width;
     final h = src.height;
     final out = img.Image(width: w, height: h, numChannels: 4);
@@ -440,7 +441,14 @@ class ImageProcessorService {
     final int customG = (bgColorValue >> 8) & 0xFF;
     final int customB = bgColorValue & 0xFF;
 
-    final double tol = 28.0 + (35.0 * (1.0 - sensitivity));
+    // Sample corner background reference colors
+    final tl = src.getPixel(2, 2);
+    final tr = src.getPixel(w - 3, 2);
+    final refR = ((tl.r + tr.r) / 2).round();
+    final refG = ((tl.g + tr.g) / 2).round();
+    final refB = ((tl.b + tr.b) / 2).round();
+
+    final double tol = 26.0 + (28.0 * (1.0 - sensitivity));
     final List<int> queue = [];
 
     void trySeed(int sx, int sy) {
@@ -451,11 +459,11 @@ class ImageProcessorService {
       }
     }
 
-    for (int x = 0; x < w; x += 3) {
+    for (int x = 0; x < w; x += 2) {
       trySeed(x, 0);
       trySeed(x, h - 1);
     }
-    for (int y = 0; y < h; y += 3) {
+    for (int y = 0; y < h; y += 2) {
       trySeed(0, y);
       trySeed(w - 1, y);
     }
@@ -467,17 +475,25 @@ class ImageProcessorService {
       final cy = curr ~/ w;
       final cp = src.getPixel(cx, cy);
 
+      // Protect center subject core (middle 45% width, middle 65% height)
+      final double nx = (cx - w / 2).abs() / (w / 2);
+      final double ny = (cy - h * 0.55).abs() / (h * 0.5);
+      if (nx < 0.36 && ny < 0.58) {
+        continue;
+      }
+
       const dx = [1, -1, 0, 0];
       const dy = [0, 0, 1, -1];
       for (int i = 0; i < 4; i++) {
-        final nx = cx + dx[i];
-        final ny = cy + dy[i];
-        if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-          final nIdx = ny * w + nx;
+        final nxPos = cx + dx[i];
+        final nyPos = cy + dy[i];
+        if (nxPos >= 0 && nxPos < w && nyPos >= 0 && nyPos < h) {
+          final nIdx = nyPos * w + nxPos;
           if (visited[nIdx] == 0) {
-            final np = src.getPixel(nx, ny);
-            final diff = ((cp.r - np.r).abs() + (cp.g - np.g).abs() + (cp.b - np.b).abs()) / 3.0;
-            if (diff < tol) {
+            final np = src.getPixel(nxPos, nyPos);
+            final localDiff = ((cp.r - np.r).abs() + (cp.g - np.g).abs() + (cp.b - np.b).abs()) / 3.0;
+            final refDiff = ((refR - np.r).abs() + (refG - np.g).abs() + (refB - np.b).abs()) / 3.0;
+            if (localDiff < tol && refDiff < tol * 2.1) {
               visited[nIdx] = 1;
               queue.add(nIdx);
             }
