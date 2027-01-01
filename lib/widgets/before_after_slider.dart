@@ -1,22 +1,27 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:image/image.dart' as img;
 import '../config/app_theme.dart';
+import '../services/remote_catalog_service.dart';
 
 class BeforeAfterSlider extends StatefulWidget {
   final File? beforeFile;
   final File? afterFile;
+  final String? demoAssetPath;
   final double height;
   final bool autoAnimateDemo;
+  final String demoTitle;
+  final String demoSubtitle;
 
   const BeforeAfterSlider({
     super.key,
     this.beforeFile,
     this.afterFile,
-    this.height = 240,
+    this.demoAssetPath,
+    this.height = 245,
     this.autoAnimateDemo = false,
+    this.demoTitle = 'Enhance',
+    this.demoSubtitle = 'Improve photo quality to 4K HD',
   });
 
   @override
@@ -24,18 +29,14 @@ class BeforeAfterSlider extends StatefulWidget {
 }
 
 class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
-  double _splitPosition = 0.52;
+  double _splitPosition = 0.50;
   bool _userDragging = false;
   bool _movingRight = true;
   Timer? _demoTimer;
 
-  static Uint8List? _hdBytes;
-  static Uint8List? _blurBytes;
-
   @override
   void initState() {
     super.initState();
-    _ensureDemoImages();
     if (widget.autoAnimateDemo) {
       _demoTimer = Timer.periodic(const Duration(milliseconds: 35), (_) {
         if (!mounted || _userDragging) return;
@@ -56,64 +57,6 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
   void dispose() {
     _demoTimer?.cancel();
     super.dispose();
-  }
-
-  void _ensureDemoImages() {
-    if (_hdBytes != null && _blurBytes != null) return;
-    const int w = 480;
-    const int h = 320;
-    final hd = img.Image(width: w, height: h);
-    for (int y = 0; y < h; y++) {
-      final ty = y / h;
-      for (int x = 0; x < w; x++) {
-        final nx = (x - w / 2) / (w / 2);
-        final ny = (y - h / 2) / (h / 2);
-        int r = (48 + (1 - ty) * 95 + (nx > 0 ? 55 : 0)).round().clamp(0, 255);
-        int g = (24 + (1 - ty) * 45).round().clamp(0, 255);
-        int b = (92 + ty * 110).round().clamp(0, 255);
-
-        final shoulder = (nx * nx) / 0.45 + ((ny - 0.92) * (ny - 0.92)) / 0.34;
-        if (shoulder < 1.0 && ny > 0.35) {
-          r = 32;
-          g = 36;
-          b = 58;
-        }
-        if (nx.abs() < 0.12 && ny > 0.15 && ny < 0.55) {
-          r = 216;
-          g = 162;
-          b = 132;
-        }
-        final face = (nx * nx) / 0.09 + ((ny + 0.07) * (ny + 0.07)) / 0.19;
-        if (face < 1.0) {
-          final shade = 1.0 - face * 0.22;
-          r = (246 * shade).round().clamp(0, 255);
-          g = (194 * shade).round().clamp(0, 255);
-          b = (162 * shade).round().clamp(0, 255);
-        }
-        final hair = (nx * nx) / 0.11 + ((ny + 0.24) * (ny + 0.24)) / 0.16;
-        if (hair < 1.0 && ny < -0.05) {
-          r = 24;
-          g = 22;
-          b = 34;
-        }
-        final eyeL = ((nx + 0.11) * (nx + 0.11)) / 0.0022 + ((ny + 0.10) * (ny + 0.10)) / 0.0014;
-        final eyeR = ((nx - 0.11) * (nx - 0.11)) / 0.0022 + ((ny + 0.10) * (ny + 0.10)) / 0.0014;
-        if (eyeL < 1.0 || eyeR < 1.0) {
-          r = 20;
-          g = 20;
-          b = 30;
-        }
-        if (nx.abs() < 0.09 && (ny - 0.09).abs() < 0.015) {
-          r = 202;
-          g = 92;
-          b = 104;
-        }
-        hd.setPixelRgba(x, y, r, g, b, 255);
-      }
-    }
-    final blur = img.gaussianBlur(img.grayscale(img.Image.from(hd)), radius: 6);
-    _hdBytes = Uint8List.fromList(img.encodePng(hd));
-    _blurBytes = Uint8List.fromList(img.encodePng(blur));
   }
 
   @override
@@ -157,7 +100,7 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                     clipper: _LeftHalfClipper(widthFactor: _splitPosition),
                     child: _buildBeforeLayer(),
                   ),
-                  if (isDemoMode)
+                  if (isDemoMode && widget.demoTitle.isNotEmpty)
                     Positioned(
                       left: 0,
                       right: 0,
@@ -174,27 +117,29 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                             end: Alignment.bottomCenter,
                           ),
                         ),
-                        child: const Column(
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Enhance',
-                              style: TextStyle(
+                              widget.demoTitle,
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 22,
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Improve photo quality to 4K HD',
-                              style: TextStyle(
-                                color: Colors.white70,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
+                            if (widget.demoSubtitle.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                widget.demoSubtitle,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),
@@ -247,6 +192,30 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
     );
   }
 
+  Widget _buildBaseDemoImage() {
+    final asset = widget.demoAssetPath ?? 'assets/images/p1.jpg';
+    final liveList = RemoteCatalogService.liveImageUrls;
+    if (widget.demoAssetPath == null && liveList.isNotEmpty) {
+      return Image.network(
+        liveList.first,
+        fit: BoxFit.cover,
+        alignment: Alignment.topCenter,
+        errorBuilder: (_, __, ___) => Image.asset(
+          asset,
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+          errorBuilder: (_, __, ___) => Container(color: const Color(0xFF1F1F2E)),
+        ),
+      );
+    }
+    return Image.asset(
+      asset,
+      fit: BoxFit.cover,
+      alignment: Alignment.topCenter,
+      errorBuilder: (_, __, ___) => Container(color: const Color(0xFF1F1F2E)),
+    );
+  }
+
   Widget _buildBeforeLayer() {
     if (widget.beforeFile != null && widget.beforeFile!.existsSync()) {
       return Container(
@@ -254,13 +223,14 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
         child: Image.file(widget.beforeFile!, fit: BoxFit.contain),
       );
     }
-    return Image.asset(
-      'assets/images/p1.jpg',
-      fit: BoxFit.cover,
-      alignment: Alignment.topCenter,
-      errorBuilder: (_, __, ___) => _blurBytes != null
-          ? Image.memory(_blurBytes!, fit: BoxFit.cover, gaplessPlayback: true)
-          : Container(color: const Color(0xFF27272A)),
+    return ColorFiltered(
+      colorFilter: const ColorFilter.matrix(<double>[
+        0.55, 0.35, 0.10, 0, -18,
+        0.30, 0.55, 0.15, 0, -18,
+        0.25, 0.35, 0.40, 0, -18,
+        0, 0, 0, 1, 0,
+      ]),
+      child: _buildBaseDemoImage(),
     );
   }
 
@@ -271,14 +241,7 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
         child: Image.file(widget.afterFile!, fit: BoxFit.contain),
       );
     }
-    return Image.asset(
-      'assets/images/p1.jpg',
-      fit: BoxFit.cover,
-      alignment: Alignment.topCenter,
-      errorBuilder: (_, __, ___) => _hdBytes != null
-          ? Image.memory(_hdBytes!, fit: BoxFit.cover, gaplessPlayback: true)
-          : Container(decoration: const BoxDecoration(gradient: AppTheme.primaryGradient)),
-    );
+    return _buildBaseDemoImage();
   }
 
   Widget _buildTag(String text, Color bg) {
