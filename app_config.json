@@ -1,0 +1,11 @@
+{
+  "require_ad_for_free_users": true,
+  "ad_duration_seconds": 5,
+  "daily_free_limit": 5,
+  "weekly_price_display": "₹99",
+  "yearly_price_display": "₹999",
+  "razorpay_live_key": "rzp_live_SWD4vH1n21oE1L",
+  "admob_banner_id": "ca-app-pub-3940256099942544/6300978111",
+  "admob_rewarded_id": "ca-app-pub-3940256099942544/5224354917",
+  "promo_banner_text": "Upgrade to Pro • Remove Watermark & Ads Forever"
+}
