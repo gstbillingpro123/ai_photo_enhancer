@@ -57,6 +57,79 @@ class _HomeScreenState extends State<HomeScreen> {
   final ScrollController _scrollController = ScrollController();
   bool _showScrollTop = false;
 
+  static final List<_CategoryGroup> _allCategories = _generateHundredPlusPhotoCategories();
+
+  static List<_CategoryGroup> _generateHundredPlusPhotoCategories() {
+    final categoryNames = [
+      'Magic Videos 🎬',
+      'Popular 🔥',
+      'Trending 🔥',
+      'AI Aesthetics 🌈',
+      'Artistic 🎨',
+      'Winter Vibe ❄️',
+      'New Year & Festive 🎉',
+      'Polaroid Style 📸',
+      'Fantasy & Royal 👑',
+      'Anime World 🦄',
+      'Fashion Elite 👔',
+      'Classic Studio 🎞️',
+    ];
+
+    final styleTemplates = [
+      {'t': '4K Split Fix', 'b': 'HOT', 'tool': AiToolType.enhance, 'split': true, 'pol': false},
+      {'t': 'Glam Portrait', 'b': 'PRO', 'tool': AiToolType.beautify, 'split': true, 'pol': false},
+      {'t': '3D Cartoon AI', 'b': 'AI', 'tool': AiToolType.aiArt, 'split': false, 'pol': false},
+      {'t': 'Passport ID Pro', 'b': 'ID', 'tool': AiToolType.passportPhoto, 'split': false, 'pol': false},
+      {'t': 'Old Colorize', 'b': 'TOP', 'tool': AiToolType.colorize, 'split': true, 'pol': false},
+      {'t': 'Pencil Sketch', 'b': 'ART', 'tool': AiToolType.pencilSketch, 'split': false, 'pol': false},
+      {'t': 'Polaroid Snap', 'b': 'SNAP', 'tool': AiToolType.aiRetouch, 'split': false, 'pol': true},
+      {'t': 'Super Clarity', 'b': '4K', 'tool': AiToolType.improveClarity, 'split': false, 'pol': false},
+      {'t': 'Studio B&W', 'b': 'MONO', 'tool': AiToolType.aiEditor, 'split': false, 'pol': false},
+    ];
+
+    final List<_CategoryGroup> groups = [];
+    int imgCounter = 1;
+
+    for (int c = 0; c < categoryNames.length; c++) {
+      final heading = categoryNames[c];
+      final isVideoCat = c == 0;
+      final List<_StylePreset> presets = [];
+
+      for (int s = 0; s < styleTemplates.length; s++) {
+        final st = styleTemplates[(s + c) % styleTemplates.length];
+        final pIdx = ((imgCounter - 1) % 50) + 1;
+        imgCounter++;
+
+        if (isVideoCat) {
+          final vIdx = s % AiVideosScreen.templates.length;
+          presets.add(
+            _StylePreset(
+              title: AiVideosScreen.templates[vIdx].title,
+              badge: 'VIDEO',
+              assetPath: 'assets/images/p$pIdx.jpg',
+              videoTemplateIndex: vIdx,
+              fallbackGradient: const [Color(0xFF8B5CF6), Color(0xFFEC4899)],
+            ),
+          );
+        } else {
+          presets.add(
+            _StylePreset(
+              title: st['t'] as String,
+              badge: st['b'] as String,
+              assetPath: 'assets/images/p$pIdx.jpg',
+              tool: st['tool'] as AiToolType,
+              fallbackGradient: const [Color(0xFF1E293B), Color(0xFF4C1D95)],
+              isPolaroidFrame: heading.contains('Polaroid') || (st['pol'] as bool),
+              showSplitEffect: st['split'] as bool,
+            ),
+          );
+        }
+      }
+      groups.add(_CategoryGroup(heading: heading, items: presets));
+    }
+    return groups; // 12 Categories x 9 Styles = 108 Photo & Video Cards!
+  }
+
   @override
   void initState() {
     super.initState();
@@ -74,185 +147,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _scrollController.dispose();
     super.dispose();
   }
-
-  List<_CategoryGroup> get _allCategories => const [
-        _CategoryGroup(
-          heading: 'Magic Videos 🎬',
-          items: [
-            _StylePreset(
-              title: 'Rose Moment 🌷',
-              badge: 'HOT',
-              assetPath: 'assets/images/p1.jpg',
-              videoTemplateIndex: 0,
-              fallbackGradient: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
-            ),
-            _StylePreset(
-              title: 'Spark Kiss ✨',
-              badge: 'AI',
-              assetPath: 'assets/images/p2.jpg',
-              videoTemplateIndex: 1,
-              fallbackGradient: [Color(0xFF06B6D4), Color(0xFF3B82F6)],
-            ),
-            _StylePreset(
-              title: 'Vivaah 👰',
-              badge: 'NEW',
-              assetPath: 'assets/images/p3.jpg',
-              videoTemplateIndex: 2,
-              fallbackGradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
-            ),
-            _StylePreset(
-              title: 'Wild Ski 🏂',
-              badge: 'HD',
-              assetPath: 'assets/images/p4.jpg',
-              videoTemplateIndex: 3,
-              fallbackGradient: [Color(0xFF10B981), Color(0xFF059669)],
-            ),
-          ],
-        ),
-        _CategoryGroup(
-          heading: 'Popular 🔥',
-          items: [
-            _StylePreset(
-              title: '4K Split Fix',
-              badge: 'HOT',
-              assetPath: 'assets/images/p5.jpg',
-              tool: AiToolType.enhance,
-              fallbackGradient: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
-              showSplitEffect: true,
-            ),
-            _StylePreset(
-              title: 'Glam Portrait',
-              badge: 'PRO',
-              assetPath: 'assets/images/p6.jpg',
-              tool: AiToolType.beautify,
-              fallbackGradient: [Color(0xFFEC4899), Color(0xFF8B5CF6)],
-              showSplitEffect: true,
-            ),
-            _StylePreset(
-              title: '3D Cartoon Art',
-              badge: 'AI',
-              assetPath: 'assets/images/p7.jpg',
-              tool: AiToolType.aiArt,
-              fallbackGradient: [Color(0xFFF59E0B), Color(0xFFEF4444)],
-              showSplitEffect: true,
-            ),
-            _StylePreset(
-              title: 'Passport ID Pro',
-              badge: 'ID',
-              assetPath: 'assets/images/p8.jpg',
-              tool: AiToolType.passportPhoto,
-              fallbackGradient: [Color(0xFF2563EB), Color(0xFF06B6D4)],
-            ),
-          ],
-        ),
-        _CategoryGroup(
-          heading: 'Trending 🔥',
-          items: [
-            _StylePreset(
-              title: 'Winter Fur Luxe',
-              badge: 'TREND',
-              assetPath: 'assets/images/p9.jpg',
-              tool: AiToolType.improveClarity,
-              fallbackGradient: [Color(0xFF1E3A8A), Color(0xFF38BDF8)],
-            ),
-            _StylePreset(
-              title: 'Studio Gentleman',
-              badge: 'TOP',
-              assetPath: 'assets/images/p10.jpg',
-              tool: AiToolType.aiRetouch,
-              fallbackGradient: [Color(0xFF334155), Color(0xFF09090B)],
-            ),
-            _StylePreset(
-              title: 'Couple Story',
-              badge: 'SNAP',
-              assetPath: 'assets/images/p11.jpg',
-              tool: AiToolType.colorize,
-              fallbackGradient: [Color(0xFF831843), Color(0xFF4C1D95)],
-              isPolaroidFrame: true,
-            ),
-          ],
-        ),
-        _CategoryGroup(
-          heading: 'AI Aesthetics 🌈',
-          items: [
-            _StylePreset(
-              title: '90s Anime',
-              badge: 'RETRO',
-              assetPath: 'assets/images/p12.jpg',
-              tool: AiToolType.aiArt,
-              fallbackGradient: [Color(0xFFF43F5E), Color(0xFFFB923C)],
-            ),
-            _StylePreset(
-              title: 'Clay 3D Art',
-              badge: 'HOT',
-              assetPath: 'assets/images/p13.jpg',
-              tool: AiToolType.beautify,
-              fallbackGradient: [Color(0xFFD97706), Color(0xFF78350F)],
-            ),
-            _StylePreset(
-              title: 'Glam Doll',
-              badge: 'PINK',
-              assetPath: 'assets/images/p14.jpg',
-              tool: AiToolType.aiRetouch,
-              fallbackGradient: [Color(0xFFEC4899), Color(0xFFF472B6)],
-            ),
-          ],
-        ),
-        _CategoryGroup(
-          heading: 'Artistic 🎨',
-          items: [
-            _StylePreset(
-              title: 'Kimono Art',
-              badge: 'ART',
-              assetPath: 'assets/images/p15.jpg',
-              tool: AiToolType.aiArt,
-              fallbackGradient: [Color(0xFFB45309), Color(0xFF7C2D12)],
-            ),
-            _StylePreset(
-              title: 'Beach Glow',
-              badge: 'SUN',
-              assetPath: 'assets/images/p16.jpg',
-              tool: AiToolType.colorize,
-              fallbackGradient: [Color(0xFF0284C7), Color(0xFFF59E0B)],
-            ),
-            _StylePreset(
-              title: 'Spectre Ink',
-              badge: 'DARK',
-              assetPath: 'assets/images/p17.jpg',
-              tool: AiToolType.pencilSketch,
-              fallbackGradient: [Color(0xFF312E81), Color(0xFF1E1B4B)],
-            ),
-          ],
-        ),
-        _CategoryGroup(
-          heading: 'Polaroid & Festive 📸',
-          items: [
-            _StylePreset(
-              title: 'Memory Frame',
-              badge: 'SNAP',
-              assetPath: 'assets/images/p18.jpg',
-              tool: AiToolType.aiRestore,
-              fallbackGradient: [Color(0xFF991B1B), Color(0xFFB45309)],
-              isPolaroidFrame: true,
-            ),
-            _StylePreset(
-              title: 'New Year Gold',
-              badge: '2027',
-              assetPath: 'assets/images/p19.jpg',
-              tool: AiToolType.aiEditor,
-              fallbackGradient: [Color(0xFFD97706), Color(0xFF111827)],
-              isPolaroidFrame: true,
-            ),
-            _StylePreset(
-              title: 'Black & White',
-              badge: 'MONO',
-              assetPath: 'assets/images/p20.jpg',
-              tool: AiToolType.aiEditor,
-              fallbackGradient: [Color(0xFF334155), Color(0xFF09090B)],
-            ),
-          ],
-        ),
-      ];
 
   Future<void> _pickAndLaunchTool(
     AiToolType toolType, {
@@ -406,62 +300,64 @@ class _HomeScreenState extends State<HomeScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.borderSubtle,
-                  borderRadius: BorderRadius.circular(10),
+      builder: (ctx) => SizedBox(
+        height: MediaQuery.of(context).size.height * 0.75,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppTheme.borderSubtle,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              categoryTitle,
-              style: const TextStyle(
-                color: AppTheme.textPrimary,
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
+              const SizedBox(height: 16),
+              Text(
+                categoryTitle,
+                style: const TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: items.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.85,
-              ),
-              itemBuilder: (_, idx) {
-                final item = items[idx];
-                return _buildPresetCard(
-                  item,
-                  width: double.infinity,
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    if (item.videoTemplateIndex != null) {
-                      AiVideosScreen.openTemplatePreview(
-                        context,
-                        AiVideosScreen.templates[item.videoTemplateIndex!],
-                      );
-                    } else if (item.tool != null) {
-                      _showSourceSelector(item.tool!);
-                    }
+              const SizedBox(height: 14),
+              Expanded(
+                child: GridView.builder(
+                  itemCount: items.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: 0.80,
+                  ),
+                  itemBuilder: (_, idx) {
+                    final item = items[idx];
+                    return _buildPresetCard(
+                      item,
+                      width: double.infinity,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        if (item.videoTemplateIndex != null) {
+                          AiVideosScreen.openTemplatePreview(
+                            context,
+                            AiVideosScreen.templates[item.videoTemplateIndex!],
+                          );
+                        } else if (item.tool != null) {
+                          _showSourceSelector(item.tool!);
+                        }
+                      },
+                    );
                   },
-                );
-              },
-            ),
-          ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -542,7 +438,6 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top Luxury Header
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -613,11 +508,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 14),
 
-              // Offline Asset Before/After Split Showcase Banner
               const BeforeAfterSlider(height: 235, autoAnimateDemo: true),
               const SizedBox(height: 14),
 
-              // UpFoto-Style White "Enhance" Button & Dark "Beautify" Button
               Row(
                 children: [
                   Expanded(
@@ -676,7 +569,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 18),
 
-              // 2-Row Compact 10-Icon Grid
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -762,7 +654,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 22),
 
-              // All Offline Real-Portrait Categories
               ..._allCategories.map((cat) {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 22),
