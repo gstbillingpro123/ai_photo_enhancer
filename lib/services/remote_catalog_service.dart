@@ -44,14 +44,28 @@ class RemoteVideoItem {
 class RemoteCatalogService {
   static const String _owner = 'gstbillingpro123';
   static const String _repo = 'ai_photo_enhancer';
-  static const String _cacheVideosKey = 'auto_synced_videos_v2';
-  static const String _cacheImagesKey = 'auto_synced_images_v2';
+  static const String _cacheVideosKey = 'auto_synced_videos_v3';
+  static const String _cacheImagesKey = 'auto_synced_images_v3';
+  static const String _cacheConfigKey = 'auto_synced_config_v3';
 
   static List<RemoteVideoItem> liveVideos = [];
   static List<String> liveImageUrls = [];
 
+  // Remote configurable settings (Change anytime in GitHub app_config.json without rebuild!)
+  static bool requireAdForFreeUsers = true;
+  static int adDurationSeconds = 5;
+  static int remoteDailyFreeLimit = 5;
+  static String remoteWeeklyPrice = '₹99';
+  static String remoteYearlyPrice = '₹999';
+  static String remotePromoText = 'Upgrade to Pro • Remove Watermark & Ads Forever';
+
   static Future<void> syncCatalog() async {
     final prefs = await SharedPreferences.getInstance();
+
+    final cachedCfg = prefs.getString(_cacheConfigKey);
+    if (cachedCfg != null && cachedCfg.isNotEmpty) {
+      _applyConfig(cachedCfg);
+    }
 
     final cachedV = prefs.getString(_cacheVideosKey);
     if (cachedV != null && cachedV.isNotEmpty) {
@@ -72,13 +86,23 @@ class RemoteCatalogService {
 
     try {
       const apiBase = 'https://github.com';
+      const rawBase = 'https://githubusercontent.com';
+      final ts = DateTime.now().millisecondsSinceEpoch;
+
       final vidUri = Uri.parse('$apiBase/repos/$_owner/$_repo/contents/assets/videos');
       final imgUri = Uri.parse('$apiBase/repos/$_owner/$_repo/contents/assets/images');
+      final cfgUri = Uri.parse('$rawBase/$_owner/$_repo/main/app_config.json?t=$ts');
 
       final responses = await Future.wait([
         http.get(vidUri, headers: {'Accept': 'application/vnd.github.v3+json'}).timeout(const Duration(seconds: 7)),
         http.get(imgUri, headers: {'Accept': 'application/vnd.github.v3+json'}).timeout(const Duration(seconds: 7)),
+        http.get(cfgUri).timeout(const Duration(seconds: 7)),
       ]);
+
+      if (responses[2].statusCode == 200 && responses[2].body.isNotEmpty) {
+        await prefs.setString(_cacheConfigKey, responses[2].body);
+        _applyConfig(responses[2].body);
+      }
 
       final Map<String, String> imageByBaseName = {};
       final List<String> allImages = [];
@@ -143,8 +167,20 @@ class RemoteCatalogService {
         }
       }
     } catch (e) {
-      debugPrint('Auto folder sync offline fallback: $e');
+      debugPrint('Remote config sync offline fallback: $e');
     }
+  }
+
+  static void _applyConfig(String rawJson) {
+    try {
+      final map = jsonDecode(rawJson) as Map<String, dynamic>;
+      requireAdForFreeUsers = (map['require_ad_for_free_users'] ?? true) as bool;
+      adDurationSeconds = (map['ad_duration_seconds'] ?? 5) as int;
+      remoteDailyFreeLimit = (map['daily_free_limit'] ?? 5) as int;
+      remoteWeeklyPrice = (map['weekly_price_display'] ?? '₹99') as String;
+      remoteYearlyPrice = (map['yearly_price_display'] ?? '₹999') as String;
+      remotePromoText = (map['promo_banner_text'] ?? remotePromoText) as String;
+    } catch (_) {}
   }
 
   static String _formatPrettyTitle(String raw, int index) {
