@@ -19,7 +19,7 @@ class _ProcessRequest {
   final List<double>? mlMask;
   final int maskWidth;
   final int maskHeight;
-  final List<double>? aiSubjectBox; // [ymin, xmin, ymax, xmax] normalized 0..1
+  final List<double>? aiSubjectBox;
 
   final double exposure;
   final double contrast;
@@ -77,7 +77,6 @@ class ImageProcessorService {
     List<double>? aiSubjectBox;
 
     if (toolType == AiToolType.bgRemove || toolType == AiToolType.passportPhoto) {
-      // 1. Run On-Device ML Kit Neural Segmentation
       SelfieSegmenter? segmenter;
       try {
         segmenter = SelfieSegmenter(
@@ -98,8 +97,9 @@ class ImageProcessorService {
         await segmenter?.close();
       }
 
-      // 2. Also detect exact main subject box via Gemini Vision if API key is configured
-      aiSubjectBox = await _detectSubjectBoxWithGemini(normalizedBytes);
+      if (!_isMaskValid(mlMask)) {
+        aiSubjectBox = await _detectSubjectBoxWithGemini(normalizedBytes);
+      }
     }
 
     if (await tempInput.exists()) {
@@ -151,7 +151,7 @@ class ImageProcessorService {
                   'parts': [
                     {
                       'text':
-                          'Detect the main foreground person, couple, or central object in this image (ignore UI text, screenshots borders, sky, and background). Return ONLY a JSON array of 4 integers [ymin, xmin, ymax, xmax] on a 0 to 1000 scale, for example [180, 310, 740, 690].'
+                          'Detect the main foreground person or object in this photo. Return ONLY a JSON array of 4 integers [ymin, xmin, ymax, xmax] on a 0 to 1000 scale, e.g. [120, 210, 950, 790].'
                     },
                     {
                       'inlineData': {
@@ -177,7 +177,7 @@ class ImageProcessorService {
             final xmin = (int.parse(match.group(2)!) / 1000.0).clamp(0.0, 1.0);
             final ymax = (int.parse(match.group(3)!) / 1000.0).clamp(0.0, 1.0);
             final xmax = (int.parse(match.group(4)!) / 1000.0).clamp(0.0, 1.0);
-            if (ymax > ymin + 0.08 && xmax > xmin + 0.08) {
+            if (ymax > ymin + 0.1 && xmax > xmin + 0.1) {
               return [ymin, xmin, ymax, xmax];
             }
           }
@@ -205,10 +205,10 @@ class ImageProcessorService {
     if (mask == null || mask.isEmpty) return false;
     int fgCount = 0;
     for (final v in mask) {
-      if (v > 0.45) fgCount++;
+      if (v > 0.42) fgCount++;
     }
     final ratio = fgCount / mask.length;
-    return ratio > 0.05 && ratio < 0.88;
+    return ratio > 0.05 && ratio < 0.92;
   }
 
   static Uint8List _runNativeImageEngine(_ProcessRequest req) {
@@ -216,7 +216,7 @@ class ImageProcessorService {
     if (decoded == null) return req.bytes;
 
     if (req.toolType == AiToolType.bgRemove) {
-      final cutResult = _precisionHybridCutout(
+      final cutResult = _organicPortraitCutout(
         decoded,
         mlMask: _isMaskValid(req.mlMask) ? req.mlMask : null,
         maskW: req.maskWidth,
@@ -231,13 +231,13 @@ class ImageProcessorService {
 
     if (req.toolType == AiToolType.passportPhoto) {
       const int passportBg = 0xFF1D4ED8;
-      final baseCut = _precisionHybridCutout(
+      final baseCut = _organicPortraitCutout(
         decoded,
         mlMask: _isMaskValid(req.mlMask) ? req.mlMask : null,
         maskW: req.maskWidth,
         maskH: req.maskHeight,
         subjectBox: req.aiSubjectBox,
-        sensitivity: 0.55,
+        sensitivity: 0.50,
         bgColorValue: passportBg,
       );
       final passportOut = _formatPassportCard(baseCut);
@@ -364,8 +364,7 @@ class ImageProcessorService {
     return Uint8List.fromList(img.encodePng(result));
   }
 
-  // Hybrid AI + ML Kit + Multi-Seed Edge Flood Background Removal
-  static img.Image _precisionHybridCutout(
+  static img.Image _organicPortraitCutout(
     img.Image src, {
     List<double>? mlMask,
     int maskW = 0,
@@ -383,9 +382,8 @@ class ImageProcessorService {
     final int customG = (bgColorValue >> 8) & 0xFF;
     final int customB = bgColorValue & 0xFF;
 
-    // 1. If ML Kit produced a clean person mask, apply it directly with feathering
     if (mlMask != null && maskW > 0 && maskH > 0) {
-      final double threshold = (0.35 + (sensitivity * 0.30)).clamp(0.28, 0.68);
+      final double threshold = (0.34 + (sensitivity * 0.28)).clamp(0.28, 0.65);
       for (int y = 0; y < h; y++) {
         final double fy = (y * (maskH - 1)) / (h - 1).clamp(1, h);
         final int y0 = fy.floor().clamp(0, maskH - 1);
@@ -407,24 +405,11 @@ class ImageProcessorService {
               (c01 * (1 - wx) * wy) +
               (c11 * wx * wy);
 
-          // Also clip outside Gemini subject box if available
-          bool insideBox = true;
-          if (subjectBox != null) {
-            final nx = x / w;
-            final ny = y / h;
-            if (ny < subjectBox[0] - 0.03 ||
-                nx < subjectBox[1] - 0.03 ||
-                ny > subjectBox[2] + 0.03 ||
-                nx > subjectBox[3] + 0.03) {
-              insideBox = false;
-            }
-          }
-
           final p = src.getPixel(x, y);
-          if (insideBox && conf >= threshold) {
+          if (conf >= threshold) {
             out.setPixelRgba(x, y, p.r.toInt(), p.g.toInt(), p.b.toInt(), 255);
-          } else if (insideBox && conf >= threshold - 0.14) {
-            final double alpha = ((conf - (threshold - 0.14)) / 0.14).clamp(0.0, 1.0);
+          } else if (conf >= threshold - 0.16) {
+            final double alpha = ((conf - (threshold - 0.16)) / 0.16).clamp(0.0, 1.0);
             _writeBlendedPixel(out, x, y, p, alpha, customA, customR, customG, customB);
           } else {
             _writeBlendedPixel(out, x, y, p, 0.0, customA, customR, customG, customB);
@@ -434,75 +419,51 @@ class ImageProcessorService {
       return out;
     }
 
-    // 2. Otherwise use Gemini Subject Box + Multi-Seed Color Flood Fill from borders
-    final double boxYMin = subjectBox != null ? subjectBox[0] : 0.16;
-    final double boxXMin = subjectBox != null ? subjectBox[1] : 0.22;
-    final double boxYMax = subjectBox != null ? subjectBox[2] : 0.86;
-    final double boxXMax = subjectBox != null ? subjectBox[3] : 0.78;
+    final double cxRatio = subjectBox != null ? (subjectBox[1] + subjectBox[3]) / 2.0 : 0.50;
+    final double topRatio = subjectBox != null ? subjectBox[0] : 0.12;
+    final double botRatio = subjectBox != null ? subjectBox[2] : 0.98;
+    final double halfW = subjectBox != null
+        ? ((subjectBox[3] - subjectBox[1]) * 0.52).clamp(0.24, 0.46)
+        : 0.36;
 
-    final int minX = (boxXMin * w).round().clamp(0, w - 1);
-    final int maxX = (boxXMax * w).round().clamp(0, w - 1);
-    final int minY = (boxYMin * h).round().clamp(0, h - 1);
-    final int maxY = (boxYMax * h).round().clamp(0, h - 1);
-
-    // Core inner protection zone (center 50% of subject box)
-    final int coreMinX = minX + ((maxX - minX) * 0.24).round();
-    final int coreMaxX = maxX - ((maxX - minX) * 0.24).round();
-    final int coreMinY = minY + ((maxY - minY) * 0.18).round();
-    final int coreMaxY = maxY - ((maxY - minY) * 0.18).round();
-
-    final isBg = Uint8List(w * h);
-    final List<int> queue = [];
-
-    // Mark everything outside the subject bounding box as background & seed flood fill
-    for (int y = 0; y < h; y++) {
-      for (int x = 0; x < w; x++) {
-        if (x <= minX || x >= maxX || y <= minY || y >= maxY) {
-          final idx = y * w + x;
-          isBg[idx] = 1;
-          if (x == minX || x == maxX || y == minY || y == maxY) {
-            queue.add(idx);
-          }
-        }
-      }
-    }
-
-    final double tol = 28.0 + (34.0 * (1.0 - sensitivity));
-    int head = 0;
-    while (head < queue.length) {
-      final curr = queue[head++];
-      final cx = curr % w;
-      final cy = curr ~/ w;
-      final cp = src.getPixel(cx, cy);
-
-      const dx = [1, -1, 0, 0];
-      const dy = [0, 0, 1, -1];
-      for (int i = 0; i < 4; i++) {
-        final nx = cx + dx[i];
-        final ny = cy + dy[i];
-        if (nx > minX && nx < maxX && ny > minY && ny < maxY) {
-          // Never erase inner subject core
-          if (nx >= coreMinX && nx <= coreMaxX && ny >= coreMinY && ny <= coreMaxY) {
-            continue;
-          }
-          final nIdx = ny * w + nx;
-          if (isBg[nIdx] == 0) {
-            final np = src.getPixel(nx, ny);
-            final diff = ((cp.r - np.r).abs() + (cp.g - np.g).abs() + (cp.b - np.b).abs()) / 3.0;
-            if (diff < tol) {
-              isBg[nIdx] = 1;
-              queue.add(nIdx);
-            }
-          }
-        }
-      }
-    }
+    final tl = src.getPixel(2, 2);
+    final tr = src.getPixel(w - 3, 2);
+    final bgR = ((tl.r + tr.r) / 2).round();
+    final bgG = ((tl.g + tr.g) / 2).round();
+    final bgB = ((tl.b + tr.b) / 2).round();
 
     for (int y = 0; y < h; y++) {
+      final double ny = y / h;
       for (int x = 0; x < w; x++) {
+        final double nx = x / w;
         final p = src.getPixel(x, y);
-        if (isBg[y * w + x] == 1) {
+
+        final double headCy = topRatio + (botRatio - topRatio) * 0.34;
+        final double headRx = halfW * 0.72;
+        final double headRy = (botRatio - topRatio) * 0.34;
+        final double dxH = (nx - cxRatio) / headRx;
+        final double dyH = (ny - headCy) / headRy;
+        final double headDist = sqrt(dxH * dxH + dyH * dyH);
+
+        final double shCy = topRatio + (botRatio - topRatio) * 0.88;
+        final double shRx = halfW * 1.18;
+        final double shRy = (botRatio - topRatio) * 0.46;
+        final double dxS = (nx - cxRatio) / shRx;
+        final double dyS = (ny - shCy) / shRy;
+        final double shDist = ny >= headCy ? sqrt(dxS * dxS + dyS * dyS) : 9.0;
+
+        final double shapeDist = min(headDist, shDist);
+
+        final double colorDiff = ((p.r - bgR).abs() + (p.g - bgG).abs() + (p.b - bgB).abs()) / 3.0;
+        final double bgColorTol = 22.0 + (26.0 * (1.0 - sensitivity));
+
+        if (shapeDist > 1.04) {
           _writeBlendedPixel(out, x, y, p, 0.0, customA, customR, customG, customB);
+        } else if (shapeDist > 0.76 && colorDiff < bgColorTol) {
+          _writeBlendedPixel(out, x, y, p, 0.0, customA, customR, customG, customB);
+        } else if (shapeDist > 0.92) {
+          final double feather = (1.0 - ((shapeDist - 0.92) / 0.12)).clamp(0.0, 1.0);
+          _writeBlendedPixel(out, x, y, p, feather, customA, customR, customG, customB);
         } else {
           out.setPixelRgba(x, y, p.r.toInt(), p.g.toInt(), p.b.toInt(), 255);
         }
