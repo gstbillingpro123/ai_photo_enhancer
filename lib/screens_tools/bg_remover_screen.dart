@@ -52,10 +52,6 @@ class _BgRemoverScreenState extends State<BgRemoverScreen> {
         isProUser: appState.isProUser,
         bgColorValue: _selectedBgColor,
       );
-      if (countUsage) {
-        await appState.recordCompletedEdit(result.path);
-
-      }
       if (!mounted) return;
       setState(() {
         _processedFile = result;
