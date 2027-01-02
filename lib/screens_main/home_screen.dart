@@ -65,6 +65,37 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static final List<_CategoryGroup> _allCategories = _buildUpFotoCategories();
 
+  static String _getToolDisplayName(AiToolType type) {
+    switch (type) {
+      case AiToolType.enhance:
+        return 'Enhance';
+      case AiToolType.beautify:
+        return 'Beautify';
+      case AiToolType.aiRetouch:
+        return 'AI Retouch';
+      case AiToolType.improveClarity:
+        return 'Improve Clarity';
+      case AiToolType.bgRemove:
+        return 'BG Remove';
+      case AiToolType.passportPhoto:
+        return 'Passport ID';
+      case AiToolType.aiRestore:
+        return 'AI Restore';
+      case AiToolType.colorize:
+        return 'Colorize';
+      case AiToolType.descratch:
+        return 'Descratch';
+      case AiToolType.aiEditor:
+        return 'AI Editor';
+      case AiToolType.aiArt:
+        return 'AI Art';
+      case AiToolType.socialResize:
+        return 'Social Resize';
+      case AiToolType.pencilSketch:
+        return 'Pencil Sketch';
+    }
+  }
+
   static List<_CategoryGroup> _buildUpFotoCategories() {
     return [
       _CategoryGroup(
@@ -279,13 +310,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (picked == null || !mounted) return;
 
-    // Show "Watch an Ad" before creating for free users (just like UpFoto!)
     if (!skipAd && !appState.isProUser) {
-      final info = AiToolModel.fromType(toolType);
       final watched = await WatchAdGate.ensureAdWatchedOrPro(
         context,
         isProUser: appState.isProUser,
-        actionLabel: info.title,
+        actionLabel: _getToolDisplayName(toolType),
       );
       if (!watched || !mounted) return;
     }
@@ -309,14 +338,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // UpFoto-style Demo Sheet with "Watch an Ad" & "Pro (No Ads)" buttons
   void _openToolDemoSheet(
     AiToolType toolType, {
     String? customTitle,
     String? demoAsset,
   }) {
-    final info = AiToolModel.fromType(toolType);
-    final title = customTitle ?? info.title;
+    final title = customTitle ?? _getToolDisplayName(toolType);
     final isPro = context.read<AppStateProvider>().isProUser;
 
     showModalBottomSheet(
@@ -380,7 +407,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 14),
 
-              // UpFoto-Style Gradient "Create • Watch an ad" Button
               GestureDetector(
                 onTap: () {
                   Navigator.pop(ctx);
@@ -429,7 +455,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 10),
 
-              // UpFoto-Style White "Pro • Better effect & no ads" Button + Camera Button
               Row(
                 children: [
                   Expanded(
