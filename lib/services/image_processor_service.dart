@@ -439,7 +439,7 @@ class ImageProcessorService {
         final p = src.getPixel(x, y);
 
         final double headCy = topRatio + (botRatio - topRatio) * 0.34;
-        final double headRx = halfW * 0.72;
+        final double headRx = halfW * 1.15;
         final double headRy = (botRatio - topRatio) * 0.34;
         final double dxH = (nx - cxRatio) / headRx;
         final double dyH = (ny - headCy) / headRy;
