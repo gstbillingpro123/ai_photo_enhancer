@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'config/app_constants.dart';
 import 'config/app_theme.dart';
 import 'providers/app_state_provider.dart';
+import 'screens_auth/login_screen.dart';
 import 'screens_main/main_navigation_screen.dart';
 import 'services/remote_catalog_service.dart';
 
@@ -29,11 +30,15 @@ class AiPhotoEnhancerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final appState = context.watch<AppStateProvider>();
+
     return MaterialApp(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
-      home: MainNavigationScreen(),
+      home: appState.isLoggedIn
+          ? const MainNavigationScreen()
+          : const LoginScreen(),
     );
   }
 }
