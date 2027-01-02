@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import '../config/app_constants.dart';
 import '../config/app_theme.dart';
@@ -63,8 +65,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final ImagePicker _picker = ImagePicker();
   final ScrollController _scrollController = ScrollController();
   bool _showScrollTop = false;
+  bool _showStickyBar = false;
 
-  double _cardSplitPos = 0.45;
+  double _cardSplitPos = 0.48;
   bool _cardSplitRight = true;
   Timer? _cardSplitTimer;
 
@@ -292,9 +295,15 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     });
     _scrollController.addListener(() {
-      if (_scrollController.offset > 350 && !_showScrollTop) {
+      final offset = _scrollController.offset;
+      if (offset > 280 && !_showStickyBar) {
+        setState(() => _showStickyBar = true);
+      } else if (offset <= 280 && _showStickyBar) {
+        setState(() => _showStickyBar = false);
+      }
+      if (offset > 380 && !_showScrollTop) {
         setState(() => _showScrollTop = true);
-      } else if (_scrollController.offset <= 350 && _showScrollTop) {
+      } else if (offset <= 380 && _showScrollTop) {
         setState(() => _showScrollTop = false);
       }
     });
@@ -312,9 +321,9 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  Future<void> _pickAndLaunchTool(
-    AiToolType toolType, {
-    ImageSource source = ImageSource.gallery,
+  Future<void> _launchWithFile(
+    AiToolType toolType,
+    File file, {
     bool skipAd = false,
   }) async {
     final appState = context.read<AppStateProvider>();
@@ -322,12 +331,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _showLimitReachedDialog();
       return;
     }
-
-    final XFile? picked = await _picker.pickImage(
-      source: source,
-      imageQuality: 95,
-    );
-    if (picked == null || !mounted) return;
 
     if (!skipAd && !appState.isProUser) {
       final watched = await WatchAdGate.ensureAdWatchedOrPro(
@@ -338,7 +341,6 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!watched || !mounted) return;
     }
 
-    final file = File(picked.path);
     if (toolType == AiToolType.bgRemove) {
       Navigator.push(
         context,
@@ -357,6 +359,31 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _pickAndLaunchTool(
+    AiToolType toolType, {
+    ImageSource source = ImageSource.gallery,
+    bool skipAd = false,
+  }) async {
+    final XFile? picked = await _picker.pickImage(
+      source: source,
+      imageQuality: 95,
+    );
+    if (picked == null || !mounted) return;
+    await _launchWithFile(toolType, File(picked.path), skipAd: skipAd);
+  }
+
+  Future<void> _tryDemoModelAsset(AiToolType toolType, String assetPath) async {
+    try {
+      final data = await rootBundle.load(assetPath);
+      final dir = await getTemporaryDirectory();
+      final f = File('${dir.path}/try_model_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      await f.writeAsBytes(data.buffer.asUint8List());
+      if (!mounted) return;
+      await _launchWithFile(toolType, f);
+    } catch (_) {}
+  }
+
+  // UpFoto-Style Demo Page with "Try" Sample Portraits + Gallery + Camera
   void _openToolDemoSheet(
     AiToolType toolType, {
     String? customTitle,
@@ -364,6 +391,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }) {
     final title = customTitle ?? _getToolDisplayName(toolType);
     final isPro = context.read<AppStateProvider>().isProUser;
+    final sampleModels = [
+      'assets/images/p1.jpg',
+      'assets/images/p2.jpg',
+      'assets/images/p4.jpg',
+    ];
 
     Navigator.push(
       context,
@@ -384,8 +416,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           body: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: BeforeAfterSlider(
@@ -396,16 +429,91 @@ class _HomeScreenState extends State<HomeScreen> {
                       demoSubtitle: '',
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
+
+                  // UpFoto-style "All photos" + Camera + "Try" Sample Models Row
                   const Text(
-                    '97.89% of photos achieved remarkable results',
+                    'All photos • Try with sample or upload yours',
                     style: TextStyle(
-                      color: AppTheme.goldAccent,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 76,
+                    child: Row(
+                      children: [
+                        GestureDetector(
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _pickAndLaunchTool(toolType, source: ImageSource.camera);
+                          },
+                          child: Container(
+                            width: 72,
+                            height: 76,
+                            decoration: BoxDecoration(
+                              color: AppTheme.bgCardElevated,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppTheme.borderSubtle),
+                            ),
+                            child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 28),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ...sampleModels.map((mAsset) {
+                          return Expanded(
+                            child: GestureDetector(
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                _tryDemoModelAsset(toolType, mAsset);
+                              },
+                              child: Container(
+                                margin: const EdgeInsets.only(left: 6),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: Colors.white24),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(13),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Image.asset(
+                                        mAsset,
+                                        fit: BoxFit.cover,
+                                        alignment: Alignment.topCenter,
+                                      ),
+                                      Align(
+                                        alignment: Alignment.bottomCenter,
+                                        child: Container(
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.symmetric(vertical: 2),
+                                          color: Colors.black.withValues(alpha: 0.65),
+                                          child: const Text(
+                                            'Try',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
                   GestureDetector(
                     onTap: () {
                       Navigator.pop(ctx);
@@ -413,7 +521,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF8B5CF6)],
@@ -425,13 +533,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(Icons.auto_awesome, color: Colors.white, size: 20),
+                              const Icon(Icons.photo_library_rounded, color: Colors.white, size: 20),
                               const SizedBox(width: 8),
                               Text(
-                                title,
+                                'Choose Photo • $title',
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 17,
+                                  fontSize: 16.5,
                                   fontWeight: FontWeight.w900,
                                 ),
                               ),
@@ -451,73 +559,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: GestureDetector(
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            if (isPro) {
-                              _pickAndLaunchTool(toolType, source: ImageSource.gallery, skipAd: true);
-                            } else {
-                              _openPaywall();
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(18),
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  'Pro $title',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.black,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                                const SizedBox(height: 1),
-                                const Text(
-                                  'Better effect & no ads',
-                                  style: TextStyle(
-                                    color: Colors.black87,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 1,
-                        child: GestureDetector(
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            _pickAndLaunchTool(toolType, source: ImageSource.camera);
-                          },
-                          child: Container(
-                            height: 58,
-                            decoration: BoxDecoration(
-                              color: AppTheme.bgCardElevated,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: AppTheme.borderSubtle),
-                            ),
-                            child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 26),
-                          ),
-                        ),
-                      ),
-                    ],
                   ),
                 ],
               ),
@@ -673,327 +714,391 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           : null,
       body: SafeArea(
-        child: SingleChildScrollView(
-          controller: _scrollController,
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: Stack(
+          children: [
+            SingleChildScrollView(
+              controller: _scrollController,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                gradient: AppTheme.primaryGradient,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(Icons.auto_awesome, color: Colors.white, size: 15),
-                            ),
-                            const SizedBox(width: 7),
-                            const Flexible(
-                              child: Text(
-                                AppConstants.appShortName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: AppTheme.textPrimary,
-                                  fontSize: 18.5,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          appState.isProUser
-                              ? 'PRO VIP • Unlimited 4K Studio'
-                              : 'Free Plan • ${appState.remainingFreeEdits} edits left today',
-                          style: TextStyle(
-                            color: appState.isProUser ? AppTheme.goldAccent : AppTheme.textSecondary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                   Row(
-                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      if (!appState.isProUser)
-                        OfferTimerPill(onTap: _openPaywall)
-                      else
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            gradient: AppTheme.proGoldGradient,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Row(
-                            children: [
-                              Icon(Icons.diamond_rounded, color: Colors.white, size: 14),
-                              SizedBox(width: 4),
-                              Text(
-                                'PRO',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      const SizedBox(width: 6),
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const MyCreationsScreen()),
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppTheme.bgCardElevated,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: AppTheme.borderSubtle),
-                          ),
-                          child: const Icon(Icons.photo_library_outlined, color: Colors.white, size: 18),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const ProfileScreen()),
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppTheme.bgCardElevated,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: AppTheme.borderSubtle),
-                          ),
-                          child: const Icon(Icons.settings_outlined, color: Colors.white, size: 18),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              const BeforeAfterSlider(height: 235, autoAnimateDemo: true),
-              const SizedBox(height: 14),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 56,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: Colors.black,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          elevation: 0,
-                        ),
-                        onPressed: () => _openToolDemoSheet(
-                          AiToolType.enhance,
-                          demoAsset: 'assets/images/p1.jpg',
-                        ),
-                        icon: const Icon(Icons.auto_awesome, color: Colors.black, size: 22),
-                        label: const Text(
-                          'Enhance',
-                          style: TextStyle(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.black,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: SizedBox(
-                      height: 56,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.bgCardElevated,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            side: const BorderSide(color: AppTheme.borderSubtle),
-                          ),
-                          elevation: 0,
-                        ),
-                        onPressed: () => _openToolDemoSheet(
-                          AiToolType.beautify,
-                          demoAsset: 'assets/images/p2.jpg',
-                        ),
-                        icon: const Icon(Icons.face_retouching_natural, color: Colors.white, size: 22),
-                        label: const Text(
-                          'Beautify',
-                          style: TextStyle(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: twoRowTools.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 5,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 0.80,
-                ),
-                itemBuilder: (context, index) {
-                  final item = twoRowTools[index];
-                  final badge = item['badge'] as String;
-                  return GestureDetector(
-                    onTap: () {
-                      if (item['isVideo'] == true) {
-                        AiVideosScreen.openTemplatePreview(
-                          context,
-                          AiVideosScreen.templates.first,
-                        );
-                      } else {
-                        _openToolDemoSheet(item['tool'] as AiToolType);
-                      }
-                    },
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              width: 52,
-                              height: 52,
-                              decoration: BoxDecoration(
-                                color: AppTheme.bgCardDark,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: AppTheme.borderSubtle),
-                              ),
-                              child: Icon(
-                                item['icon'] as IconData,
-                                color: AppTheme.textPrimary,
-                                size: 24,
-                              ),
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    gradient: AppTheme.primaryGradient,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(Icons.auto_awesome, color: Colors.white, size: 15),
+                                ),
+                                const SizedBox(width: 7),
+                                const Flexible(
+                                  child: Text(
+                                    AppConstants.appShortName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: AppTheme.textPrimary,
+                                      fontSize: 18.5,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 2),
                             Text(
-                              item['label'] as String,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: AppTheme.textSecondary,
-                                fontSize: 10.5,
+                              appState.isProUser
+                                  ? 'PRO VIP • Unlimited 4K Studio'
+                                  : 'Free Plan • ${appState.remainingFreeEdits} edits left today',
+                              style: TextStyle(
+                                color: appState.isProUser ? AppTheme.goldAccent : AppTheme.textSecondary,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
                         ),
-                        if (badge.isNotEmpty)
-                          Positioned(
-                            top: -4,
-                            right: 2,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!appState.isProUser)
+                            OfferTimerPill(onTap: _openPaywall)
+                          else
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                               decoration: BoxDecoration(
-                                color: badge == 'Hot' ? AppTheme.neonPink : AppTheme.goldAccent,
-                                borderRadius: BorderRadius.circular(7),
+                                gradient: AppTheme.proGoldGradient,
+                                borderRadius: BorderRadius.circular(20),
                               ),
-                              child: Text(
-                                badge,
-                                style: TextStyle(
-                                  color: badge == 'Hot' ? Colors.white : Colors.black,
-                                  fontSize: 8.5,
-                                  fontWeight: FontWeight.w900,
-                                ),
+                              child: const Row(
+                                children: [
+                                  Icon(Icons.diamond_rounded, color: Colors.white, size: 14),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'PRO',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          const SizedBox(width: 6),
+                          GestureDetector(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => const MyCreationsScreen()),
+                              );
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: AppTheme.bgCardElevated,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AppTheme.borderSubtle),
+                              ),
+                              child: const Icon(Icons.photo_library_outlined, color: Colors.white, size: 18),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          GestureDetector(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                              );
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: AppTheme.bgCardElevated,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AppTheme.borderSubtle),
+                              ),
+                              child: const Icon(Icons.settings_outlined, color: Colors.white, size: 18),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Auto-cycling Hero Slider (Enhance -> AI Filters -> AI Portraits -> AI Videos)
+                  const BeforeAfterSlider(
+                    height: 235,
+                    autoAnimateDemo: true,
+                    cycleHeroSlides: true,
+                  ),
+                  const SizedBox(height: 14),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 56,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: Colors.black,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              elevation: 0,
+                            ),
+                            onPressed: () => _openToolDemoSheet(
+                              AiToolType.enhance,
+                              demoAsset: 'assets/images/p1.jpg',
+                            ),
+                            icon: const Icon(Icons.auto_awesome, color: Colors.black, size: 22),
+                            label: const Text(
+                              'Enhance',
+                              style: TextStyle(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.black,
                               ),
                             ),
                           ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 22),
-
-              ..._allCategories.map((cat) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 22),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildSectionHeader(
-                        title: cat.heading,
-                        onSeeMore: () => _showSeeMoreSheet(cat.heading, cat.items),
+                        ),
                       ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        height: 176,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: cat.items.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 12),
-                          itemBuilder: (context, index) {
-                            final preset = cat.items[index];
-                            return _buildPresetCard(
-                              preset,
-                              width: 126,
-                              onTap: () {
-                                if (preset.videoTemplateIndex != null) {
-                                  final vList = AiVideosScreen.templates;
-                                  AiVideosScreen.openTemplatePreview(
-                                    context,
-                                    vList[preset.videoTemplateIndex! % vList.length],
-                                  );
-                                } else if (preset.tool != null) {
-                                  _openToolDemoSheet(
-                                    preset.tool!,
-                                    customTitle: preset.title,
-                                    demoAsset: preset.assetPath,
-                                  );
-                                }
-                              },
-                            );
-                          },
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: SizedBox(
+                          height: 56,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.bgCardElevated,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18),
+                                side: const BorderSide(color: AppTheme.borderSubtle),
+                              ),
+                              elevation: 0,
+                            ),
+                            onPressed: () => _openToolDemoSheet(
+                              AiToolType.beautify,
+                              demoAsset: 'assets/images/p2.jpg',
+                            ),
+                            icon: const Icon(Icons.face_retouching_natural, color: Colors.white, size: 22),
+                            label: const Text(
+                              'Beautify',
+                              style: TextStyle(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                );
-              }),
-            ],
-          ),
+                  const SizedBox(height: 18),
+
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: twoRowTools.length,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 5,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 0.80,
+                    ),
+                    itemBuilder: (context, index) {
+                      final item = twoRowTools[index];
+                      final badge = item['badge'] as String;
+                      return GestureDetector(
+                        onTap: () {
+                          if (item['isVideo'] == true) {
+                            AiVideosScreen.openTemplatePreview(
+                              context,
+                              AiVideosScreen.templates.first,
+                            );
+                          } else {
+                            _openToolDemoSheet(item['tool'] as AiToolType);
+                          }
+                        },
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 52,
+                                  height: 52,
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.bgCardDark,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: AppTheme.borderSubtle),
+                                  ),
+                                  child: Icon(
+                                    item['icon'] as IconData,
+                                    color: AppTheme.textPrimary,
+                                    size: 24,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  item['label'] as String,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: AppTheme.textSecondary,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (badge.isNotEmpty)
+                              Positioned(
+                                top: -4,
+                                right: 2,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: badge == 'Hot' ? AppTheme.neonPink : AppTheme.goldAccent,
+                                    borderRadius: BorderRadius.circular(7),
+                                  ),
+                                  child: Text(
+                                    badge,
+                                    style: TextStyle(
+                                      color: badge == 'Hot' ? Colors.white : Colors.black,
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 22),
+
+                  ..._allCategories.map((cat) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 22),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildSectionHeader(
+                            title: cat.heading,
+                            onSeeMore: () => _showSeeMoreSheet(cat.heading, cat.items),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            height: 176,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: cat.items.length,
+                              separatorBuilder: (_, __) => const SizedBox(width: 12),
+                              itemBuilder: (context, index) {
+                                final preset = cat.items[index];
+                                return _buildPresetCard(
+                                  preset,
+                                  width: 126,
+                                  onTap: () {
+                                    if (preset.videoTemplateIndex != null) {
+                                      final vList = AiVideosScreen.templates;
+                                      AiVideosScreen.openTemplatePreview(
+                                        context,
+                                        vList[preset.videoTemplateIndex! % vList.length],
+                                      );
+                                    } else if (preset.tool != null) {
+                                      _openToolDemoSheet(
+                                        preset.tool!,
+                                        customTitle: preset.title,
+                                        demoAsset: preset.assetPath,
+                                      );
+                                    }
+                                  },
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+
+            // UpFoto-Style Sticky Top Quick-Tool Bar when scrolling down
+            if (_showStickyBar)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.bgDark.withValues(alpha: 0.96),
+                    border: const Border(
+                      bottom: BorderSide(color: AppTheme.borderSubtle),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _buildMiniTopTool(Icons.auto_awesome, 'Enhance', AiToolType.enhance),
+                      _buildMiniTopTool(Icons.face_retouching_natural, 'Beautify', AiToolType.beautify),
+                      _buildMiniTopTool(Icons.layers_clear_rounded, 'BG Remove', AiToolType.bgRemove),
+                      _buildMiniTopTool(Icons.hd_outlined, 'Clarity', AiToolType.improveClarity),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildMiniTopTool(IconData icon, String label, AiToolType tool) {
+    return GestureDetector(
+      onTap: () => _openToolDemoSheet(tool),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppTheme.bgCardElevated,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.borderSubtle),
+            ),
+            child: Icon(icon, color: Colors.white, size: 18),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppTheme.textSecondary,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1051,6 +1156,18 @@ class _HomeScreenState extends State<HomeScreen> {
         ? liveUrls[preset.remoteIndex % liveUrls.length]
         : null;
 
+    Widget buildClearPhoto() {
+      if (networkImg != null) {
+        return Image.network(
+          networkImg,
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+          errorBuilder: (_, __, ___) => _buildAssetImage(preset),
+        );
+      }
+      return _buildAssetImage(preset);
+    }
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -1066,15 +1183,23 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (networkImg != null)
-                Image.network(
-                  networkImg,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.topCenter,
-                  errorBuilder: (_, __, ___) => _buildAssetImage(preset),
-                )
-              else
-                _buildAssetImage(preset),
+              // Right half: Clear 4K AI Result
+              buildClearPhoto(),
+
+              // Left half: Real Grayscale Before Split Slider (Just like UpFoto Popular!)
+              if (preset.showSplitEffect)
+                ClipRect(
+                  clipper: _CardSplitClipper(factor: _cardSplitPos),
+                  child: ColorFiltered(
+                    colorFilter: const ColorFilter.matrix(<double>[
+                      0.33, 0.33, 0.33, 0, -12,
+                      0.33, 0.33, 0.33, 0, -12,
+                      0.33, 0.33, 0.33, 0, -12,
+                      0, 0, 0, 1, 0,
+                    ]),
+                    child: buildClearPhoto(),
+                  ),
+                ),
 
               if (preset.showSplitEffect)
                 Align(
@@ -1083,9 +1208,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     widthFactor: _cardSplitPos,
                     heightFactor: 1.0,
                     child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        border: const Border(
+                      decoration: const BoxDecoration(
+                        border: Border(
                           right: BorderSide(color: Colors.white, width: 1.8),
                         ),
                       ),
@@ -1175,5 +1299,20 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+}
+
+class _CardSplitClipper extends CustomClipper<Rect> {
+  final double factor;
+  _CardSplitClipper({required this.factor});
+
+  @override
+  Rect getClip(Size size) {
+    return Rect.fromLTRB(0, 0, size.width * factor, size.height);
+  }
+
+  @override
+  bool shouldReclip(covariant _CardSplitClipper oldClipper) {
+    return oldClipper.factor != factor;
   }
 }
