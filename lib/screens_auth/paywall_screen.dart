@@ -34,8 +34,10 @@ class _PaywallScreenState extends State<PaywallScreen> {
   }
 
   void _handlePaymentSuccess(PaymentSuccessResponse response) async {
-    await context.read<AppStateProvider>().upgradeToPro();
-    if (!mounted) return;
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setBool('is_pro_user', true);
+  if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Welcome to AI Studio PRO! Unlimited 4K unlocked.'),
