@@ -33,7 +33,7 @@ class AiPhotoEnhancerApp extends StatelessWidget {
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
-      home: const MainNavigationScreen(),
+      home: MainNavigationScreen(),
     );
   }
 }
