@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:provider/provider.dart';
 import '../config/app_constants.dart';
 import '../config/app_theme.dart';
 import '../providers/app_state_provider.dart';
-import '../services/auth_service.dart';
-import '../widgets/gradient_button.dart';
-import 'admin_panel_screen.dart';
+import '../screens_main/main_navigation_screen.dart';
 import 'paywall_screen.dart';
-import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -17,20 +15,24 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _contactController = TextEditingController();
-  final _passwordController = TextEditingController();
+  bool _isRegisterMode = true;
   bool _isLoading = false;
   bool _obscurePassword = true;
 
+  final _nameController = TextEditingController();
+  final _contactController = TextEditingController();
+  final _passwordController = TextEditingController();
+
   @override
   void dispose() {
+    _nameController.dispose();
     _contactController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
-  void _navigateToPaywall() {
-    context.read<AppStateProvider>().refreshUserSession();
+  void _navigateAfterAuth() {
+    if (!mounted) return;
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
@@ -39,188 +41,171 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Future<void> _handleGoogleLogin() async {
+  Future<void> _handleGoogleSignIn() async {
     setState(() => _isLoading = true);
-    final result = await AuthService.signInWithGoogle();
-    if (!mounted) return;
-    setState(() => _isLoading = false);
+    try {
+      final googleSignIn = GoogleSignIn(
+        serverClientId: AppConstants.googleWebClientId,
+        scopes: ['email', 'profile'],
+      );
+      final account = await googleSignIn.signIn();
+      if (account != null && mounted) {
+        await context.read<AppStateProvider>().loginUser(
+              name: account.displayName ?? 'AI Studio User',
+              email: account.email,
+              photoUrl: account.photoUrl,
+            );
+        _navigateAfterAuth();
+        return;
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Google Sign-In note: $e'),
+            backgroundColor: AppTheme.bgCardElevated,
+          ),
+        );
+      }
+    }
+    if (mounted) setState(() => _isLoading = false);
+  }
 
-    if (result.success) {
-      _navigateToPaywall();
-    } else {
-      _showSnackBar(result.message, isError: true);
+  Future<void> _handleFormSubmit() async {
+    final name = _nameController.text.trim();
+    final contact = _contactController.text.trim();
+    final pass = _passwordController.text.trim();
+
+    if (_isRegisterMode && name.isEmpty) {
+      _showMsg('Please enter your User Name');
+      return;
+    }
+    if (contact.isEmpty) {
+      _showMsg('Please enter your Email or Mobile Number');
+      return;
+    }
+    if (pass.length < 4) {
+      _showMsg('Please enter a password (at least 4 characters)');
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    final displayName = name.isNotEmpty
+        ? name
+        : (contact.contains('@') ? contact.split('@').first : 'User $contact');
+
+    await context.read<AppStateProvider>().loginUser(
+          name: displayName,
+          email: contact,
+        );
+
+    if (mounted) {
+      setState(() => _isLoading = false);
+      _navigateAfterAuth();
     }
   }
 
-  Future<void> _handleManualLogin() async {
-    setState(() => _isLoading = true);
-    final result = await AuthService.loginManual(
-      emailOrPhone: _contactController.text,
-      password: _passwordController.text,
-    );
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    if (result.success) {
-      _navigateToPaywall();
-    } else {
-      _showSnackBar(result.message, isError: true);
-    }
-  }
-
-  void _showAdminPinDialog() {
-    final pinController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.bgCardDark,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.admin_panel_settings_rounded, color: AppTheme.neonPurple),
-            SizedBox(width: 8),
-            Text('Admin Control Access', style: TextStyle(fontSize: 18)),
-          ],
-        ),
-        content: TextField(
-          controller: pinController,
-          keyboardType: TextInputType.number,
-          obscureText: true,
-          maxLength: 6,
-          decoration: const InputDecoration(
-            hintText: 'Enter 6-digit Admin PIN',
-            prefixIcon: Icon(Icons.lock_outline),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: AppTheme.textSecondary)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.neonPurple),
-            onPressed: () {
-              if (pinController.text.trim() == AppConstants.adminDefaultPin) {
-                Navigator.pop(ctx);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const AdminPanelScreen()),
-                );
-              } else {
-                Navigator.pop(ctx);
-                _showSnackBar('Invalid Admin PIN!', isError: true);
-              }
-            },
-            child: const Text('Unlock', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showSnackBar(String msg, {bool isError = false}) {
+  void _showMsg(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor: isError ? AppTheme.errorRed : AppTheme.successGreen,
-      ),
+      SnackBar(content: Text(msg), backgroundColor: AppTheme.errorRed),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppTheme.bgDark,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const MainNavigationScreen(),
+                      ),
+                    );
+                  },
+                  child: const Text(
+                    'Skip',
+                    style: TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
               Center(
                 child: Container(
-                  width: 78,
-                  height: 78,
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    gradient: AppTheme.verticalGradient,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppTheme.neonPurple.withValues(alpha: 0.45),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
+                    gradient: AppTheme.primaryGradient,
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Icon(Icons.auto_awesome, color: Colors.white, size: 40),
+                  child: const Icon(Icons.auto_awesome, color: Colors.white, size: 34),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                AppConstants.appShortName,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                '4K Photo Enhancer, BG Remover & AI Videos',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 12.5,
+                ),
+              ),
+              const SizedBox(height: 22),
+
+              // TOP: One-Click Google Sign-Up / Sign-In Button
+              SizedBox(
+                height: 54,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: Colors.black,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    elevation: 0,
+                  ),
+                  onPressed: _isLoading ? null : _handleGoogleSignIn,
+                  icon: const Icon(Icons.g_mobiledata_rounded, color: Colors.redAccent, size: 32),
+                  label: const Text(
+                    'Continue with Google (1-Click)',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.black,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 18),
-              const Text(
-                AppConstants.appName,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: AppTheme.textPrimary,
-                  fontSize: 23,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                AppConstants.appTagline,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppTheme.textSecondary, fontSize: 13.5),
-              ),
-              const SizedBox(height: 30),
 
-              // Official 4-Color Google Sign-In Button
-              InkWell(
-                onTap: _isLoading ? null : _handleGoogleLogin,
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CustomPaint(painter: _GoogleLogoPainter()),
-                      ),
-                      const SizedBox(width: 12),
-                      const Text(
-                        'Continue with Google',
-                        style: TextStyle(
-                          color: Color(0xFF1F2937),
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 22),
               const Row(
                 children: [
                   Expanded(child: Divider(color: AppTheme.borderSubtle)),
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 12),
                     child: Text(
-                      'OR LOGIN WITH EMAIL / MOBILE',
+                      'OR WITH EMAIL / MOBILE',
                       style: TextStyle(
                         color: AppTheme.textMuted,
                         fontSize: 11,
@@ -231,77 +216,158 @@ class _LoginScreenState extends State<LoginScreen> {
                   Expanded(child: Divider(color: AppTheme.borderSubtle)),
                 ],
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
+
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: AppTheme.bgCardDark,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.borderSubtle),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _isRegisterMode = true),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            gradient: _isRegisterMode ? AppTheme.primaryGradient : null,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            'Create Account',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: _isRegisterMode ? Colors.white : AppTheme.textSecondary,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _isRegisterMode = false),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            gradient: !_isRegisterMode ? AppTheme.primaryGradient : null,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            'Login',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: !_isRegisterMode ? Colors.white : AppTheme.textSecondary,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              if (_isRegisterMode) ...[
+                TextField(
+                  controller: _nameController,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    hintText: 'User Name (Full Name)',
+                    hintStyle: const TextStyle(color: AppTheme.textMuted),
+                    prefixIcon: const Icon(Icons.person_outline, color: AppTheme.textSecondary),
+                    filled: true,
+                    fillColor: AppTheme.bgCardDark,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: AppTheme.borderSubtle),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: AppTheme.borderSubtle),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
 
               TextField(
                 controller: _contactController,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  hintText: 'Email or Mobile Number',
-                  prefixIcon: Icon(Icons.person_outline_rounded, color: AppTheme.textSecondary),
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'Email Address or Mobile Number',
+                  hintStyle: const TextStyle(color: AppTheme.textMuted),
+                  prefixIcon: const Icon(Icons.phone_android_rounded, color: AppTheme.textSecondary),
+                  filled: true,
+                  fillColor: AppTheme.bgCardDark,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: AppTheme.borderSubtle),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: AppTheme.borderSubtle),
+                  ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+
               TextField(
                 controller: _passwordController,
                 obscureText: _obscurePassword,
+                style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
                   hintText: 'Password',
+                  hintStyle: const TextStyle(color: AppTheme.textMuted),
                   prefixIcon: const Icon(Icons.lock_outline_rounded, color: AppTheme.textSecondary),
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                      color: AppTheme.textSecondary,
+                      color: AppTheme.textMuted,
                     ),
                     onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                   ),
+                  filled: true,
+                  fillColor: AppTheme.bgCardDark,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: AppTheme.borderSubtle),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: AppTheme.borderSubtle),
+                  ),
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
 
-              GradientButton(
-                label: 'Login to Studio',
-                icon: Icons.login_rounded,
-                isLoading: _isLoading,
-                onPressed: _handleManualLogin,
-              ),
-
-              const SizedBox(height: 18),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text(
-                    "Don't have an account? ",
-                    style: TextStyle(color: AppTheme.textSecondary, fontSize: 14),
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const SignupScreen()),
-                      );
-                    },
-                    child: const Text(
-                      'Sign Up',
-                      style: TextStyle(
-                        color: AppTheme.neonPink,
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                      ),
+              SizedBox(
+                height: 54,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.neonPink,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                ],
-              ),
-
-              const SizedBox(height: 36),
-              Center(
-                child: TextButton.icon(
-                  onPressed: _showAdminPinDialog,
-                  icon: const Icon(Icons.shield_outlined, size: 15, color: AppTheme.textMuted),
-                  label: const Text(
-                    'Admin Login',
-                    style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
-                  ),
+                  onPressed: _isLoading ? null : _handleFormSubmit,
+                  child: _isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : Text(
+                          _isRegisterMode ? 'Register & Continue' : 'Login & Continue',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                 ),
               ),
             ],
@@ -310,47 +376,4 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
-}
-
-class _GoogleLogoPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final stroke = w * 0.21;
-    final rect = Rect.fromLTWH(stroke / 2, stroke / 2, w - stroke, h - stroke);
-
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.butt;
-
-    // Red top arc
-    paint.color = const Color(0xFFEA4335);
-    canvas.drawArc(rect, -2.4, 1.8, false, paint);
-
-    // Yellow left arc
-    paint.color = const Color(0xFFFBBC05);
-    canvas.drawArc(rect, 2.4, 1.48, false, paint);
-
-    // Green bottom arc
-    paint.color = const Color(0xFF34A853);
-    canvas.drawArc(rect, 0.72, 1.68, false, paint);
-
-    // Blue right arc
-    paint.color = const Color(0xFF4285F4);
-    canvas.drawArc(rect, -0.05, 0.85, false, paint);
-
-    // Blue horizontal bar
-    final barPaint = Paint()
-      ..color = const Color(0xFF4285F4)
-      ..style = PaintingStyle.fill;
-    canvas.drawRect(
-      Rect.fromLTWH(w * 0.5, h * 0.41, w * 0.48, stroke * 0.92),
-      barPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
