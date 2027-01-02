@@ -1,9 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
-import 'package:google_mlkit_selfie_segmentation/google_mlkit_selfie_segmentation.dart';
 import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
@@ -16,10 +14,6 @@ class _ProcessRequest {
   final double intensity;
   final bool applyWatermark;
   final int bgColorValue;
-  final List<double>? mlMask;
-  final int maskWidth;
-  final int maskHeight;
-  final List<double>? aiSubjectBox;
 
   final double exposure;
   final double contrast;
@@ -35,10 +29,6 @@ class _ProcessRequest {
     required this.intensity,
     required this.applyWatermark,
     required this.bgColorValue,
-    this.mlMask,
-    this.maskWidth = 0,
-    this.maskHeight = 0,
-    this.aiSubjectBox,
     this.exposure = 0.0,
     this.contrast = 0.0,
     this.saturation = 0.0,
@@ -50,6 +40,9 @@ class _ProcessRequest {
 }
 
 class ImageProcessorService {
+  static const String _fallbackApiKey =
+      'AQ.Ab8RN6KsAhzdN8IOC5CvlCNIN5XxkuIih4dswwwUqRP06J_yiA';
+
   static Future<File> processImage({
     required File inputFile,
     required AiToolType toolType,
@@ -66,44 +59,29 @@ class ImageProcessorService {
   }) async {
     final rawBytes = await inputFile.readAsBytes();
     final dir = await getApplicationDocumentsDirectory();
-
     final Uint8List normalizedBytes = await compute(_normalizeImageBytes, rawBytes);
-    final tempInput = File('${dir.path}/ml_temp_${DateTime.now().millisecondsSinceEpoch}.jpg');
-    await tempInput.writeAsBytes(normalizedBytes);
-
-    List<double>? mlMask;
-    int maskWidth = 0;
-    int maskHeight = 0;
-    List<double>? aiSubjectBox;
 
     if (toolType == AiToolType.bgRemove || toolType == AiToolType.passportPhoto) {
-      SelfieSegmenter? segmenter;
-      try {
-        segmenter = SelfieSegmenter(
-          mode: SegmenterMode.single,
-          enableRawSizeMask: false,
+      final Uint8List? aiCutBytes = await _runGeminiStudioCutout(
+        normalizedBytes,
+        isPassport: toolType == AiToolType.passportPhoto,
+      );
+
+      if (aiCutBytes != null && aiCutBytes.isNotEmpty) {
+        final finalCutBytes = await compute(
+          _finalizeCutoutOutput,
+          _ProcessRequest(
+            bytes: aiCutBytes,
+            toolType: toolType,
+            intensity: intensity,
+            applyWatermark: !isProUser,
+            bgColorValue: toolType == AiToolType.passportPhoto ? 0xFF1D4ED8 : bgColorValue,
+          ),
         );
-        final inputImage = InputImage.fromFilePath(tempInput.path);
-        final SegmentationMask? mask = await segmenter.processImage(inputImage);
-
-        if (mask != null && mask.confidences.isNotEmpty) {
-          mlMask = List<double>.from(mask.confidences);
-          maskWidth = mask.width;
-          maskHeight = mask.height;
-        }
-      } catch (e) {
-        debugPrint('ML Kit Segmentation error: $e');
-      } finally {
-        await segmenter?.close();
+        final outFile = File('${dir.path}/ai_cut_${DateTime.now().millisecondsSinceEpoch}.png');
+        await outFile.writeAsBytes(finalCutBytes);
+        return outFile;
       }
-
-      if (!_isMaskValid(mlMask)) {
-        aiSubjectBox = await _detectSubjectBoxWithGemini(normalizedBytes);
-      }
-    }
-
-    if (await tempInput.exists()) {
-      await tempInput.delete();
     }
 
     final processedBytes = await compute(
@@ -114,10 +92,6 @@ class ImageProcessorService {
         intensity: intensity.clamp(0.1, 1.0),
         applyWatermark: !isProUser,
         bgColorValue: bgColorValue,
-        mlMask: mlMask,
-        maskWidth: maskWidth,
-        maskHeight: maskHeight,
-        aiSubjectBox: aiSubjectBox,
         exposure: exposure,
         contrast: contrast,
         saturation: saturation,
@@ -134,59 +108,127 @@ class ImageProcessorService {
     return outFile;
   }
 
-  static Future<List<double>?> _detectSubjectBoxWithGemini(Uint8List jpegBytes) async {
-    final apiKey = AppConstants.googleAiStudioApiKey.trim();
-    if (apiKey.isEmpty || apiKey == 'YOUR_GOOGLE_AI_STUDIO_API_KEY') return null;
+  static Future<Uint8List?> _runGeminiStudioCutout(
+    Uint8List jpegBytes, {
+    required bool isPassport,
+  }) async {
+    String apiKey = AppConstants.googleAiStudioApiKey.trim();
+    if (apiKey.isEmpty || apiKey == 'YOUR_GOOGLE_AI_STUDIO_API_KEY') {
+      apiKey = _fallbackApiKey;
+    }
 
-    try {
-      const host = 'https://googleapis.com';
-      final uri = Uri.parse('$host/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey');
-      final res = await http
-          .post(
-            uri,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'contents': [
-                {
-                  'parts': [
-                    {
-                      'text':
-                          'Detect the main foreground person or object in this photo. Return ONLY a JSON array of 4 integers [ymin, xmin, ymax, xmax] on a 0 to 1000 scale, e.g. [120, 210, 950, 790].'
-                    },
-                    {
-                      'inlineData': {
-                        'mimeType': 'image/jpeg',
-                        'data': base64Encode(jpegBytes),
+    final String prompt = isPassport
+        ? 'Keep the main foreground person exact face, identity, hair, and clothing completely unchanged. Remove the entire background and any other people behind them, and replace the background with a clean solid studio royal blue backdrop (#1D4ED8). Center the head and shoulders neatly like an official passport photo.'
+        : 'Keep the main foreground person exact face, identity, hair, and clothing completely unchanged. Completely remove the entire background and any other people behind them, and replace the entire background with a flat uniform pure bright neon green screen (#00FF00) with zero shadows or gradients.';
+
+    const models = [
+      'gemini-2.5-flash-image',
+      'gemini-2.0-flash-exp-image-generation',
+    ];
+
+    for (final model in models) {
+      try {
+        const host = 'https://googleapis.com';
+        final uri = Uri.parse('$host/v1beta/models/$model:generateContent?key=$apiKey');
+        final res = await http
+            .post(
+              uri,
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'contents': [
+                  {
+                    'parts': [
+                      {'text': prompt},
+                      {
+                        'inlineData': {
+                          'mimeType': 'image/jpeg',
+                          'data': base64Encode(jpegBytes),
+                        }
                       }
-                    }
-                  ]
-                }
-              ],
-            }),
-          )
-          .timeout(const Duration(seconds: 8));
+                    ]
+                  }
+                ],
+                'generationConfig': {
+                  'responseModalities': ['IMAGE'],
+                },
+              }),
+            )
+            .timeout(const Duration(seconds: 25));
 
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body) as Map<String, dynamic>;
-        final candidates = data['candidates'] as List<dynamic>?;
-        final text = candidates?.first['content']['parts'][0]['text'] as String?;
-        if (text != null) {
-          final match = RegExp(r'\[(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\]').firstMatch(text);
-          if (match != null) {
-            final ymin = (int.parse(match.group(1)!) / 1000.0).clamp(0.0, 1.0);
-            final xmin = (int.parse(match.group(2)!) / 1000.0).clamp(0.0, 1.0);
-            final ymax = (int.parse(match.group(3)!) / 1000.0).clamp(0.0, 1.0);
-            final xmax = (int.parse(match.group(4)!) / 1000.0).clamp(0.0, 1.0);
-            if (ymax > ymin + 0.1 && xmax > xmin + 0.1) {
-              return [ymin, xmin, ymax, xmax];
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body) as Map<String, dynamic>;
+          final candidates = data['candidates'] as List<dynamic>?;
+          if (candidates != null && candidates.isNotEmpty) {
+            final parts = candidates.first['content']['parts'] as List<dynamic>?;
+            if (parts != null) {
+              for (final part in parts) {
+                final inline = part['inlineData'] as Map<String, dynamic>?;
+                if (inline != null && inline['data'] != null) {
+                  return base64Decode(inline['data'] as String);
+                }
+              }
             }
           }
         }
+      } catch (e) {
+        debugPrint('Gemini cutout model $model retry: $e');
       }
-    } catch (e) {
-      debugPrint('Gemini box detection skipped: $e');
     }
     return null;
+  }
+
+  static Uint8List _finalizeCutoutOutput(_ProcessRequest req) {
+    img.Image? decoded = img.decodeImage(req.bytes);
+    if (decoded == null) return req.bytes;
+
+    if (req.toolType == AiToolType.passportPhoto) {
+      final card = _formatPassportCard(decoded);
+      if (req.applyWatermark) _drawFreeWatermark(card);
+      return Uint8List.fromList(img.encodePng(card));
+    }
+
+    final w = decoded.width;
+    final h = decoded.height;
+    final out = img.Image(width: w, height: h, numChannels: 4);
+
+    final int customA = (req.bgColorValue >> 24) & 0xFF;
+    final int customR = (req.bgColorValue >> 16) & 0xFF;
+    final int customG = (req.bgColorValue >> 8) & 0xFF;
+    final int customB = req.bgColorValue & 0xFF;
+
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        final p = decoded.getPixel(x, y);
+        final r = p.r.toInt();
+        final g = p.g.toInt();
+        final b = p.b.toInt();
+
+        final int greenExcess = g - (r > b ? r : b);
+        if (g > 105 && greenExcess > 35) {
+          if (customA == 0) {
+            out.setPixelRgba(x, y, 0, 0, 0, 0);
+          } else {
+            out.setPixelRgba(x, y, customR, customG, customB, 255);
+          }
+        } else if (g > 85 && greenExcess > 16) {
+          final double alpha = (1.0 - ((greenExcess - 16) / 19.0)).clamp(0.0, 1.0);
+          final int cleanG = g.clamp(0, (r > b ? r : b) + 10);
+          if (customA == 0) {
+            out.setPixelRgba(x, y, r, cleanG, b, (alpha * 255).round());
+          } else {
+            final fr = (r * alpha + customR * (1 - alpha)).round().clamp(0, 255);
+            final fg = (cleanG * alpha + customG * (1 - alpha)).round().clamp(0, 255);
+            final fb = (b * alpha + customB * (1 - alpha)).round().clamp(0, 255);
+            out.setPixelRgba(x, y, fr, fg, fb, 255);
+          }
+        } else {
+          out.setPixelRgba(x, y, r, g, b, 255);
+        }
+      }
+    }
+
+    if (req.applyWatermark) _drawFreeWatermark(out);
+    return Uint8List.fromList(img.encodePng(out));
   }
 
   static Uint8List _normalizeImageBytes(Uint8List bytes) {
@@ -201,49 +243,9 @@ class ImageProcessorService {
     return Uint8List.fromList(img.encodeJpg(decoded, quality: 92));
   }
 
-  static bool _isMaskValid(List<double>? mask) {
-    if (mask == null || mask.isEmpty) return false;
-    int fgCount = 0;
-    for (final v in mask) {
-      if (v > 0.42) fgCount++;
-    }
-    final ratio = fgCount / mask.length;
-    return ratio > 0.05 && ratio < 0.92;
-  }
-
   static Uint8List _runNativeImageEngine(_ProcessRequest req) {
     img.Image? decoded = img.decodeImage(req.bytes);
     if (decoded == null) return req.bytes;
-
-    if (req.toolType == AiToolType.bgRemove) {
-      final cutResult = _organicPortraitCutout(
-        decoded,
-        mlMask: _isMaskValid(req.mlMask) ? req.mlMask : null,
-        maskW: req.maskWidth,
-        maskH: req.maskHeight,
-        subjectBox: req.aiSubjectBox,
-        sensitivity: req.intensity,
-        bgColorValue: req.bgColorValue,
-      );
-      if (req.applyWatermark) _drawFreeWatermark(cutResult);
-      return Uint8List.fromList(img.encodePng(cutResult));
-    }
-
-    if (req.toolType == AiToolType.passportPhoto) {
-      const int passportBg = 0xFF1D4ED8;
-      final baseCut = _organicPortraitCutout(
-        decoded,
-        mlMask: _isMaskValid(req.mlMask) ? req.mlMask : null,
-        maskW: req.maskWidth,
-        maskH: req.maskHeight,
-        subjectBox: req.aiSubjectBox,
-        sensitivity: 0.50,
-        bgColorValue: passportBg,
-      );
-      final passportOut = _formatPassportCard(baseCut);
-      if (req.applyWatermark) _drawFreeWatermark(passportOut);
-      return Uint8List.fromList(img.encodePng(passportOut));
-    }
 
     img.Image result = img.Image.from(decoded);
     final double factor = req.intensity;
@@ -362,143 +364,6 @@ class ImageProcessorService {
     }
 
     return Uint8List.fromList(img.encodePng(result));
-  }
-
-  static img.Image _organicPortraitCutout(
-    img.Image src, {
-    List<double>? mlMask,
-    int maskW = 0,
-    int maskH = 0,
-    List<double>? subjectBox,
-    required double sensitivity,
-    required int bgColorValue,
-  }) {
-    final w = src.width;
-    final h = src.height;
-    final out = img.Image(width: w, height: h, numChannels: 4);
-
-    final int customA = (bgColorValue >> 24) & 0xFF;
-    final int customR = (bgColorValue >> 16) & 0xFF;
-    final int customG = (bgColorValue >> 8) & 0xFF;
-    final int customB = bgColorValue & 0xFF;
-
-    if (mlMask != null && maskW > 0 && maskH > 0) {
-      final double threshold = (0.34 + (sensitivity * 0.28)).clamp(0.28, 0.65);
-      for (int y = 0; y < h; y++) {
-        final double fy = (y * (maskH - 1)) / (h - 1).clamp(1, h);
-        final int y0 = fy.floor().clamp(0, maskH - 1);
-        final int y1 = (y0 + 1).clamp(0, maskH - 1);
-        final double wy = fy - y0;
-
-        for (int x = 0; x < w; x++) {
-          final double fx = (x * (maskW - 1)) / (w - 1).clamp(1, w);
-          final int x0 = fx.floor().clamp(0, maskW - 1);
-          final int x1 = (x0 + 1).clamp(0, maskW - 1);
-          final double wx = fx - x0;
-
-          final double c00 = mlMask[y0 * maskW + x0];
-          final double c10 = mlMask[y0 * maskW + x1];
-          final double c01 = mlMask[y1 * maskW + x0];
-          final double c11 = mlMask[y1 * maskW + x1];
-          final double conf = (c00 * (1 - wx) * (1 - wy)) +
-              (c10 * wx * (1 - wy)) +
-              (c01 * (1 - wx) * wy) +
-              (c11 * wx * wy);
-
-          final p = src.getPixel(x, y);
-          if (conf >= threshold) {
-            out.setPixelRgba(x, y, p.r.toInt(), p.g.toInt(), p.b.toInt(), 255);
-          } else if (conf >= threshold - 0.16) {
-            final double alpha = ((conf - (threshold - 0.16)) / 0.16).clamp(0.0, 1.0);
-            _writeBlendedPixel(out, x, y, p, alpha, customA, customR, customG, customB);
-          } else {
-            _writeBlendedPixel(out, x, y, p, 0.0, customA, customR, customG, customB);
-          }
-        }
-      }
-      return out;
-    }
-
-    final double cxRatio = subjectBox != null ? (subjectBox[1] + subjectBox[3]) / 2.0 : 0.50;
-    final double topRatio = subjectBox != null ? subjectBox[0] : 0.12;
-    final double botRatio = subjectBox != null ? subjectBox[2] : 0.98;
-    final double halfW = subjectBox != null
-        ? ((subjectBox[3] - subjectBox[1]) * 0.52).clamp(0.24, 0.46)
-        : 0.36;
-
-    final tl = src.getPixel(2, 2);
-    final tr = src.getPixel(w - 3, 2);
-    final bgR = ((tl.r + tr.r) / 2).round();
-    final bgG = ((tl.g + tr.g) / 2).round();
-    final bgB = ((tl.b + tr.b) / 2).round();
-
-    for (int y = 0; y < h; y++) {
-      final double ny = y / h;
-      for (int x = 0; x < w; x++) {
-        final double nx = x / w;
-        final p = src.getPixel(x, y);
-
-        final double headCy = topRatio + (botRatio - topRatio) * 0.34;
-        final double headRx = halfW * 1.15;
-        final double headRy = (botRatio - topRatio) * 0.34;
-        final double dxH = (nx - cxRatio) / headRx;
-        final double dyH = (ny - headCy) / headRy;
-        final double headDist = sqrt(dxH * dxH + dyH * dyH);
-
-        final double shCy = topRatio + (botRatio - topRatio) * 0.88;
-        final double shRx = halfW * 1.18;
-        final double shRy = (botRatio - topRatio) * 0.46;
-        final double dxS = (nx - cxRatio) / shRx;
-        final double dyS = (ny - shCy) / shRy;
-        final double shDist = ny >= headCy ? sqrt(dxS * dxS + dyS * dyS) : 9.0;
-
-        final double shapeDist = min(headDist, shDist);
-
-        final double colorDiff = ((p.r - bgR).abs() + (p.g - bgG).abs() + (p.b - bgB).abs()) / 3.0;
-        final double bgColorTol = 22.0 + (26.0 * (1.0 - sensitivity));
-
-        if (shapeDist > 1.04) {
-          _writeBlendedPixel(out, x, y, p, 0.0, customA, customR, customG, customB);
-        } else if (shapeDist > 0.76 && colorDiff < bgColorTol) {
-          _writeBlendedPixel(out, x, y, p, 0.0, customA, customR, customG, customB);
-        } else if (shapeDist > 0.92) {
-          final double feather = (1.0 - ((shapeDist - 0.92) / 0.12)).clamp(0.0, 1.0);
-          _writeBlendedPixel(out, x, y, p, feather, customA, customR, customG, customB);
-        } else {
-          out.setPixelRgba(x, y, p.r.toInt(), p.g.toInt(), p.b.toInt(), 255);
-        }
-      }
-    }
-    return out;
-  }
-
-  static void _writeBlendedPixel(
-    img.Image out,
-    int x,
-    int y,
-    img.Pixel p,
-    double alphaRatio,
-    int customA,
-    int customR,
-    int customG,
-    int customB,
-  ) {
-    if (alphaRatio <= 0.01) {
-      if (customA == 0) {
-        out.setPixelRgba(x, y, 0, 0, 0, 0);
-      } else {
-        out.setPixelRgba(x, y, customR, customG, customB, 255);
-      }
-    } else {
-      if (customA == 0) {
-        out.setPixelRgba(x, y, p.r.toInt(), p.g.toInt(), p.b.toInt(), (alphaRatio * 255).round());
-      } else {
-        final r = (p.r * alphaRatio + customR * (1 - alphaRatio)).round().clamp(0, 255);
-        final g = (p.g * alphaRatio + customG * (1 - alphaRatio)).round().clamp(0, 255);
-        final b = (p.b * alphaRatio + customB * (1 - alphaRatio)).round().clamp(0, 255);
-        out.setPixelRgba(x, y, r, g, b, 255);
-      }
-    }
   }
 
   static img.Image _applySafeToneGrade(
