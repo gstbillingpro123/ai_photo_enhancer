@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -62,6 +63,10 @@ class _HomeScreenState extends State<HomeScreen> {
   final ImagePicker _picker = ImagePicker();
   final ScrollController _scrollController = ScrollController();
   bool _showScrollTop = false;
+
+  double _cardSplitPos = 0.45;
+  bool _cardSplitRight = true;
+  Timer? _cardSplitTimer;
 
   static final List<_CategoryGroup> _allCategories = _buildUpFotoCategories();
 
@@ -172,6 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
             remoteIndex: 5,
             tool: AiToolType.passportPhoto,
             fallbackGradient: const [Color(0xFF2563EB), Color(0xFF06B6D4)],
+            showSplitEffect: true,
           ),
         ],
       ),
@@ -273,6 +279,18 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _syncLiveAssets();
+    _cardSplitTimer = Timer.periodic(const Duration(milliseconds: 45), (_) {
+      if (!mounted) return;
+      setState(() {
+        if (_cardSplitRight) {
+          _cardSplitPos += 0.012;
+          if (_cardSplitPos >= 0.78) _cardSplitRight = false;
+        } else {
+          _cardSplitPos -= 0.012;
+          if (_cardSplitPos <= 0.22) _cardSplitRight = true;
+        }
+      });
+    });
     _scrollController.addListener(() {
       if (_scrollController.offset > 350 && !_showScrollTop) {
         setState(() => _showScrollTop = true);
@@ -289,6 +307,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _cardSplitTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
@@ -346,183 +365,163 @@ class _HomeScreenState extends State<HomeScreen> {
     final title = customTitle ?? _getToolDisplayName(toolType);
     final isPro = context.read<AppStateProvider>().isProUser;
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppTheme.bgCardDark,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.borderSubtle,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(width: 44),
-                ],
-              ),
-              const SizedBox(height: 10),
-
-              BeforeAfterSlider(
-                height: 245,
-                autoAnimateDemo: true,
-                demoAssetPath: demoAsset ?? 'assets/images/p1.jpg',
-                demoTitle: '',
-                demoSubtitle: '',
-              ),
-              const SizedBox(height: 14),
-
-              const Text(
-                '97.89% of photos achieved remarkable results',
-                style: TextStyle(
-                  color: AppTheme.goldAccent,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              GestureDetector(
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickAndLaunchTool(toolType, source: ImageSource.gallery);
-                },
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF8B5CF6)],
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.auto_awesome, color: Colors.white, size: 19),
-                          const SizedBox(width: 8),
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (!isPro) ...[
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Watch an ad',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              Row(
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
+              onPressed: () => Navigator.pop(ctx),
+            ),
+            title: Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20),
+            ),
+            centerTitle: true,
+          ),
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+              child: Column(
                 children: [
                   Expanded(
-                    flex: 3,
-                    child: GestureDetector(
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        if (isPro) {
-                          _pickAndLaunchTool(toolType, source: ImageSource.gallery, skipAd: true);
-                        } else {
-                          _openPaywall();
-                        }
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 11),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
+                    child: BeforeAfterSlider(
+                      height: double.infinity,
+                      autoAnimateDemo: true,
+                      demoAssetPath: demoAsset ?? 'assets/images/p1.jpg',
+                      demoTitle: '',
+                      demoSubtitle: '',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    '97.89% of photos achieved remarkable results',
+                    style: TextStyle(
+                      color: AppTheme.goldAccent,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _pickAndLaunchTool(toolType, source: ImageSource.gallery);
+                    },
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF8B5CF6)],
                         ),
-                        child: Column(
-                          children: [
-                            Text(
-                              'Pro $title',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.black,
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w900,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.auto_awesome, color: Colors.white, size: 20),
+                              const SizedBox(width: 8),
+                              Text(
+                                title,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w900,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 1),
+                            ],
+                          ),
+                          if (!isPro) ...[
+                            const SizedBox(height: 2),
                             const Text(
-                              'Better effect & no ads',
+                              'Watch an ad',
                               style: TextStyle(
-                                color: Colors.black87,
-                                fontSize: 11,
+                                color: Colors.white,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
-                        ),
+                        ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 1,
-                    child: GestureDetector(
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _pickAndLaunchTool(toolType, source: ImageSource.camera);
-                      },
-                      child: Container(
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: AppTheme.bgCardElevated,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: AppTheme.borderSubtle),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: GestureDetector(
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            if (isPro) {
+                              _pickAndLaunchTool(toolType, source: ImageSource.gallery, skipAd: true);
+                            } else {
+                              _openPaywall();
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  'Pro $title',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.black,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                const Text(
+                                  'Better effect & no ads',
+                                  style: TextStyle(
+                                    color: Colors.black87,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 26),
                       ),
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 1,
+                        child: GestureDetector(
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _pickAndLaunchTool(toolType, source: ImageSource.camera);
+                          },
+                          child: Container(
+                            height: 58,
+                            decoration: BoxDecoration(
+                              color: AppTheme.bgCardElevated,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: AppTheme.borderSubtle),
+                            ),
+                            child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 26),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-            ],
+            ),
           ),
         ),
       ),
@@ -538,7 +537,7 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => SizedBox(
-        height: MediaQuery.of(context).size.height * 0.72,
+        height: MediaQuery.of(context).size.height * 0.75,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           child: Column(
@@ -1081,13 +1080,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: FractionallySizedBox(
-                    widthFactor: 0.42,
+                    widthFactor: _cardSplitPos,
                     heightFactor: 1.0,
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.28),
+                        color: Colors.black.withValues(alpha: 0.25),
                         border: const Border(
-                          right: BorderSide(color: Colors.white, width: 1.6),
+                          right: BorderSide(color: Colors.white, width: 1.8),
                         ),
                       ),
                     ),
