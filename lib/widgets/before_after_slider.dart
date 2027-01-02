@@ -10,6 +10,7 @@ class BeforeAfterSlider extends StatefulWidget {
   final String? demoAssetPath;
   final double height;
   final bool autoAnimateDemo;
+  final bool cycleHeroSlides;
   final String demoTitle;
   final String demoSubtitle;
 
@@ -20,8 +21,9 @@ class BeforeAfterSlider extends StatefulWidget {
     this.demoAssetPath,
     this.height = 245,
     this.autoAnimateDemo = false,
+    this.cycleHeroSlides = false,
     this.demoTitle = 'Enhance',
-    this.demoSubtitle = 'Improve photo quality to 4K HD',
+    this.demoSubtitle = 'Improve photo quality',
   });
 
   @override
@@ -33,20 +35,49 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
   bool _userDragging = false;
   bool _movingRight = true;
   Timer? _demoTimer;
+  int _heroIndex = 0;
+
+  static const List<Map<String, String>> _heroSlides = [
+    {
+      'title': 'Enhance',
+      'sub': 'Improve photo quality',
+      'asset': 'assets/images/p1.jpg',
+    },
+    {
+      'title': 'AI Filters',
+      'sub': 'Explore every style of you',
+      'asset': 'assets/images/p3.jpg',
+    },
+    {
+      'title': 'AI Portraits',
+      'sub': 'Studio quality portraits in 1-tap',
+      'asset': 'assets/images/p2.jpg',
+    },
+    {
+      'title': 'AI Videos',
+      'sub': 'Bring your photos to life',
+      'asset': 'assets/images/p4.jpg',
+    },
+  ];
 
   @override
   void initState() {
     super.initState();
     if (widget.autoAnimateDemo) {
+      int tick = 0;
       _demoTimer = Timer.periodic(const Duration(milliseconds: 35), (_) {
         if (!mounted || _userDragging) return;
+        tick++;
         setState(() {
           if (_movingRight) {
-            _splitPosition += 0.007;
-            if (_splitPosition >= 0.80) _movingRight = false;
+            _splitPosition += 0.008;
+            if (_splitPosition >= 0.82) _movingRight = false;
           } else {
-            _splitPosition -= 0.007;
-            if (_splitPosition <= 0.20) _movingRight = true;
+            _splitPosition -= 0.008;
+            if (_splitPosition <= 0.18) _movingRight = true;
+          }
+          if (widget.cycleHeroSlides && tick % 110 == 0) {
+            _heroIndex = (_heroIndex + 1) % _heroSlides.length;
           }
         });
       });
@@ -62,6 +93,9 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
   @override
   Widget build(BuildContext context) {
     final isDemoMode = widget.beforeFile == null && widget.afterFile == null;
+    final currentSlide = _heroSlides[_heroIndex];
+    final activeTitle = widget.cycleHeroSlides ? currentSlide['title']! : widget.demoTitle;
+    final activeSub = widget.cycleHeroSlides ? currentSlide['sub']! : widget.demoSubtitle;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -95,23 +129,23 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _buildAfterLayer(),
+                  _buildAfterLayer(currentSlide['asset']!),
                   ClipRect(
                     clipper: _LeftHalfClipper(widthFactor: _splitPosition),
-                    child: _buildBeforeLayer(),
+                    child: _buildBeforeLayer(currentSlide['asset']!),
                   ),
-                  if (isDemoMode && widget.demoTitle.isNotEmpty)
+                  if (isDemoMode && activeTitle.isNotEmpty)
                     Positioned(
                       left: 0,
                       right: 0,
                       bottom: 0,
                       child: Container(
-                        padding: const EdgeInsets.fromLTRB(16, 28, 16, 14),
+                        padding: const EdgeInsets.fromLTRB(16, 32, 16, 14),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
                               Colors.transparent,
-                              Colors.black.withValues(alpha: 0.85),
+                              Colors.black.withValues(alpha: 0.88),
                             ],
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
@@ -122,20 +156,20 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              widget.demoTitle,
+                              activeTitle,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 22,
+                                fontSize: 23,
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
-                            if (widget.demoSubtitle.isNotEmpty) ...[
+                            if (activeSub.isNotEmpty) ...[
                               const SizedBox(height: 2),
                               Text(
-                                widget.demoSubtitle,
+                                activeSub,
                                 style: const TextStyle(
                                   color: Colors.white70,
-                                  fontSize: 12.5,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -162,24 +196,24 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
                     bottom: 0,
                     child: Container(
                       width: 2,
-                      color: Colors.white.withValues(alpha: 0.9),
+                      color: Colors.white.withValues(alpha: 0.92),
                     ),
                   ),
                   Positioned(
-                    left: dividerX - 18,
-                    top: (widget.height / 2) - 18,
+                    left: dividerX - 17,
+                    top: (widget.height.isFinite ? (widget.height / 2) - 17 : 110),
                     child: Container(
-                      width: 36,
-                      height: 36,
+                      width: 34,
+                      height: 34,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: Colors.black.withValues(alpha: 0.65),
-                        border: Border.all(color: Colors.white, width: 1.8),
+                        color: Colors.black.withValues(alpha: 0.60),
+                        border: Border.all(color: Colors.white, width: 1.6),
                       ),
                       child: const Icon(
                         Icons.compare_arrows_rounded,
                         color: Colors.white,
-                        size: 20,
+                        size: 18,
                       ),
                     ),
                   ),
@@ -192,12 +226,12 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
     );
   }
 
-  Widget _buildBaseDemoImage() {
-    final asset = widget.demoAssetPath ?? 'assets/images/p1.jpg';
+  Widget _buildBaseDemoImage(String slideAsset) {
+    final asset = widget.demoAssetPath ?? slideAsset;
     final liveList = RemoteCatalogService.liveImageUrls;
     if (widget.demoAssetPath == null && liveList.isNotEmpty) {
       return Image.network(
-        liveList.first,
+        liveList[_heroIndex % liveList.length],
         fit: BoxFit.cover,
         alignment: Alignment.topCenter,
         errorBuilder: (_, __, ___) => Image.asset(
@@ -216,7 +250,7 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
     );
   }
 
-  Widget _buildBeforeLayer() {
+  Widget _buildBeforeLayer(String slideAsset) {
     if (widget.beforeFile != null && widget.beforeFile!.existsSync()) {
       return Container(
         color: AppTheme.bgCardDark,
@@ -225,23 +259,23 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
     }
     return ColorFiltered(
       colorFilter: const ColorFilter.matrix(<double>[
-        0.55, 0.35, 0.10, 0, -18,
-        0.30, 0.55, 0.15, 0, -18,
-        0.25, 0.35, 0.40, 0, -18,
+        0.35, 0.35, 0.30, 0, -15,
+        0.35, 0.35, 0.30, 0, -15,
+        0.35, 0.35, 0.30, 0, -15,
         0, 0, 0, 1, 0,
       ]),
-      child: _buildBaseDemoImage(),
+      child: _buildBaseDemoImage(slideAsset),
     );
   }
 
-  Widget _buildAfterLayer() {
+  Widget _buildAfterLayer(String slideAsset) {
     if (widget.afterFile != null && widget.afterFile!.existsSync()) {
       return Container(
         color: AppTheme.bgCardDark,
         child: Image.file(widget.afterFile!, fit: BoxFit.contain),
       );
     }
-    return _buildBaseDemoImage();
+    return _buildBaseDemoImage(slideAsset);
   }
 
   Widget _buildTag(String text, Color bg) {
