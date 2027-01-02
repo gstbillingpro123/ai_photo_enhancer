@@ -181,9 +181,10 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 22),
 
+              // Official 4-Color Google 'G' Logo Button
               SizedBox(
                 height: 54,
-                child: ElevatedButton.icon(
+                child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: Colors.black,
@@ -193,14 +194,24 @@ class _LoginScreenState extends State<LoginScreen> {
                     elevation: 0,
                   ),
                   onPressed: _isLoading ? null : _handleGoogleSignIn,
-                  icon: const Icon(Icons.g_mobiledata_rounded, color: Colors.redAccent, size: 32),
-                  label: const Text(
-                    'Continue with Google (1-Click)',
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.black,
-                    ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CustomPaint(painter: _GoogleLogoPainter()),
+                      ),
+                      const SizedBox(width: 12),
+                      const Text(
+                        'Continue with Google',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.black87,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -383,4 +394,44 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+}
+
+class _GoogleLogoPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double w = size.width;
+    final double h = size.height;
+    final rect = Rect.fromLTWH(2, 2, w - 4, h - 4);
+    const double stroke = 4.4;
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    // Red top
+    paint.color = const Color(0xFFEA4335);
+    canvas.drawArc(rect, -2.4, 1.8, false, paint);
+
+    // Yellow left
+    paint.color = const Color(0xFFFBBC05);
+    canvas.drawArc(rect, 2.3, 1.5, false, paint);
+
+    // Green bottom
+    paint.color = const Color(0xFF34A853);
+    canvas.drawArc(rect, 0.7, 1.6, false, paint);
+
+    // Blue right + horizontal bar
+    paint.color = const Color(0xFF4285F4);
+    canvas.drawArc(rect, -0.1, 0.85, false, paint);
+
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(w * 0.52, h * 0.5), Offset(w - 2.5, h * 0.5), barPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
