@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import 'config/app_constants.dart';
 import 'config/app_theme.dart';
 import 'providers/app_state_provider.dart';
-import 'screens_auth/splash_screen.dart';
+import 'screens_main/main_navigation_screen.dart';
 import 'services/remote_catalog_service.dart';
 
 void main() async {
@@ -14,13 +14,11 @@ void main() async {
     DeviceOrientation.portraitDown,
   ]);
 
-  final appState = AppStateProvider();
-  await appState.init();
   RemoteCatalogService.syncCatalog();
 
   runApp(
-    ChangeNotifierProvider.value(
-      value: appState,
+    ChangeNotifierProvider(
+      create: (_) => AppStateProvider(),
       child: const AiPhotoEnhancerApp(),
     ),
   );
@@ -35,7 +33,7 @@ class AiPhotoEnhancerApp extends StatelessWidget {
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
-      home: const SplashScreen(),
+      home: const MainNavigationScreen(),
     );
   }
 }
