@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_constants.dart';
 import '../config/app_theme.dart';
-import '../providers/app_state_provider.dart';
 import '../screens_main/main_navigation_screen.dart';
 import 'paywall_screen.dart';
 
@@ -31,6 +30,16 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  Future<void> _saveLocalSession({
+    required String name,
+    required String email,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('is_logged_in', true);
+    await prefs.setString('user_name', name);
+    await prefs.setString('user_email', email);
+  }
+
   void _navigateAfterAuth() {
     if (!mounted) return;
     Navigator.pushReplacement(
@@ -50,11 +59,10 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       final account = await googleSignIn.signIn();
       if (account != null && mounted) {
-        await context.read<AppStateProvider>().loginUser(
-              name: account.displayName ?? 'AI Studio User',
-              email: account.email,
-              photoUrl: account.photoUrl,
-            );
+        await _saveLocalSession(
+          name: account.displayName ?? 'AI Studio User',
+          email: account.email,
+        );
         _navigateAfterAuth();
         return;
       }
@@ -94,10 +102,10 @@ class _LoginScreenState extends State<LoginScreen> {
         ? name
         : (contact.contains('@') ? contact.split('@').first : 'User $contact');
 
-    await context.read<AppStateProvider>().loginUser(
-          name: displayName,
-          email: contact,
-        );
+    await _saveLocalSession(
+      name: displayName,
+      email: contact,
+    );
 
     if (mounted) {
       setState(() => _isLoading = false);
@@ -114,7 +122,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.bgDark,
+      backgroundColor: const Color(0xFF0B0B0F),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
@@ -173,7 +181,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 22),
 
-              // TOP: One-Click Google Sign-Up / Sign-In Button
               SizedBox(
                 height: 54,
                 child: ElevatedButton.icon(
