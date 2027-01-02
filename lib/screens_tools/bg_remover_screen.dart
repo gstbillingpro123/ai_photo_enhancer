@@ -1,13 +1,12 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:gal/gal.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../config/app_theme.dart';
 import '../models/ai_tool_model.dart';
-import '../models/creation_item.dart';
 import '../providers/app_state_provider.dart';
 import '../services/image_processor_service.dart';
-import '../widgets/gradient_button.dart';
-import 'result_preview_screen.dart';
 
 class BgRemoverScreen extends StatefulWidget {
   final File initialImage;
@@ -19,289 +18,300 @@ class BgRemoverScreen extends StatefulWidget {
 }
 
 class _BgRemoverScreenState extends State<BgRemoverScreen> {
-  double _edgeSensitivity = 0.55;
+  File? _processedFile;
+  bool _isProcessing = true;
+  bool _isSaving = false;
+  double _precision = 0.50;
   int _selectedBgColor = 0x00000000;
-  File? _cutoutFile;
-  bool _isProcessing = false;
 
-  final List<Map<String, dynamic>> _bgOptions = [
-    {'label': 'Transparent', 'color': 0x00000000, 'display': Colors.transparent},
-    {'label': 'Pure White', 'color': 0xFFFFFFFF, 'display': Colors.white},
-    {'label': 'Passport Blue', 'color': 0xFF1D4ED8, 'display': const Color(0xFF1D4ED8)},
-    {'label': 'Sky Blue', 'color': 0xFF0EA5E9, 'display': const Color(0xFF0EA5E9)},
-    {'label': 'Deep Navy', 'color': 0xFF1E3A8A, 'display': const Color(0xFF1E3A8A)},
-    {'label': 'Crimson Red', 'color': 0xFFDC2626, 'display': const Color(0xFFDC2626)},
-    {'label': 'Rose Pink', 'color': 0xFFF43F5E, 'display': const Color(0xFFF43F5E)},
-    {'label': 'Neon Pink', 'color': 0xFFEC4899, 'display': const Color(0xFFEC4899)},
-    {'label': 'Soft Blush', 'color': 0xFFFBCFE8, 'display': const Color(0xFFFBCFE8)},
-    {'label': 'Royal Purple', 'color': 0xFF7C3AED, 'display': const Color(0xFF7C3AED)},
-    {'label': 'Lavender', 'color': 0xFFC4B5FD, 'display': const Color(0xFFC4B5FD)},
-    {'label': 'Emerald', 'color': 0xFF10B981, 'display': const Color(0xFF10B981)},
-    {'label': 'Mint Green', 'color': 0xFF6EE7B7, 'display': const Color(0xFF6EE7B7)},
-    {'label': 'Teal Cyan', 'color': 0xFF14B8A6, 'display': const Color(0xFF14B8A6)},
-    {'label': 'Sunshine Yellow', 'color': 0xFFFACC15, 'display': const Color(0xFFFACC15)},
-    {'label': 'Sunset Orange', 'color': 0xFFF97316, 'display': const Color(0xFFF97316)},
-    {'label': 'Studio Gold', 'color': 0xFFD97706, 'display': const Color(0xFFD97706)},
-    {'label': 'Warm Cream', 'color': 0xFFFEF3C7, 'display': const Color(0xFFFEF3C7)},
-    {'label': 'Silver Gray', 'color': 0xFF94A3B8, 'display': const Color(0xFF94A3B8)},
-    {'label': 'Pitch Black', 'color': 0xFF0B0B0F, 'display': const Color(0xFF0B0B0F)},
+  static const List<Map<String, dynamic>> _bgColors = [
+    {'label': 'Transparent', 'color': 0x00000000},
+    {'label': 'Pure White', 'color': 0xFFFFFFFF},
+    {'label': 'Passport Blue', 'color': 0xFF1D4ED8},
+    {'label': 'Sky Cyan', 'color': 0xFF0EA5E9},
+    {'label': 'Royal Navy', 'color': 0xFF1E3A8A},
+    {'label': 'Crimson Red', 'color': 0xFFDC2626},
+    {'label': 'Soft Pink', 'color': 0xFFF43F5E},
   ];
 
   @override
   void initState() {
     super.initState();
-    _processBgCutout();
+    _runCutout(countUsage: true);
   }
 
-  Future<void> _processBgCutout() async {
+  Future<void> _runCutout({bool countUsage = false}) async {
     setState(() => _isProcessing = true);
-    final isPro = context.read<AppStateProvider>().isProUser;
-
-    final out = await ImageProcessorService.processImage(
-      inputFile: widget.initialImage,
-      toolType: AiToolType.bgRemove,
-      intensity: _edgeSensitivity,
-      isProUser: isPro,
-      bgColorValue: _selectedBgColor,
-    );
-
-    if (!mounted) return;
-    setState(() {
-      _cutoutFile = out;
-      _isProcessing = false;
-    });
-  }
-
-  Future<void> _saveCutout() async {
-    if (_cutoutFile == null) return;
     final appState = context.read<AppStateProvider>();
 
-    final item = CreationItem(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      filePath: _cutoutFile!.path,
-      toolName: 'AI BG Remover',
-      createdAt: DateTime.now(),
-      isProCreation: appState.isProUser,
-    );
+    try {
+      final result = await ImageProcessorService.processImage(
+        inputFile: widget.initialImage,
+        toolType: AiToolType.bgRemove,
+        intensity: _precision,
+        isProUser: appState.isProUser,
+        bgColorValue: _selectedBgColor,
+      );
+      if (countUsage) {
+        await appState.recordCompletedEdit(
+          imagePath: result.path,
+          toolUsed: 'BG Remove',
+        );
+      }
+      if (!mounted) return;
+      setState(() {
+        _processedFile = result;
+        _isProcessing = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isProcessing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Cutout error: $e'), backgroundColor: AppTheme.errorRed),
+      );
+    }
+  }
 
-    await appState.recordCompletedEdit(item);
-    if (!mounted) return;
-
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ResultPreviewScreen(
-          originalFile: widget.initialImage,
-          processedFile: _cutoutFile!,
-          toolTitle: 'AI BG Remover',
+  Future<void> _exportImage() async {
+    final target = _processedFile ?? widget.initialImage;
+    setState(() => _isSaving = true);
+    try {
+      await Gal.putImage(target.path);
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppTheme.bgCardDark,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
+            children: [
+              Icon(Icons.check_circle_rounded, color: AppTheme.successGreen),
+              SizedBox(width: 8),
+              Text('Saved to Gallery!'),
+            ],
+          ),
+          content: const Text(
+            'Your cutout photo has been saved to your Phone Gallery in HD.',
+            style: TextStyle(color: AppTheme.textSecondary),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                Share.shareXFiles([XFile(target.path)]);
+              },
+              child: const Text('Share', style: TextStyle(color: AppTheme.neonCyan)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.neonPink),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Done', style: TextStyle(color: Colors.white)),
+            ),
+          ],
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      // Fallback share if gallery permission restricted
+      await Share.shareXFiles([XFile(target.path)], text: 'Save Cutout Image');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final activeColorName = _bgOptions.firstWhere(
-      (e) => e['color'] == _selectedBgColor,
-      orElse: () => {'label': 'Transparent'},
-    )['label'] as String;
+    final activeColorObj = _bgColors.firstWhere(
+      (c) => c['color'] == _selectedBgColor,
+      orElse: () => _bgColors.first,
+    );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('AI Background Remover')),
+      appBar: AppBar(
+        title: const Text('AI Background Remover'),
+      ),
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      height: 320,
-                      decoration: BoxDecoration(
-                        color: AppTheme.bgCardElevated,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: AppTheme.borderSubtle, width: 1.5),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            CustomPaint(painter: _CheckerboardPainter()),
-                            if (_cutoutFile != null)
-                              Image.file(_cutoutFile!, fit: BoxFit.contain)
-                            else
-                              Image.file(widget.initialImage, fit: BoxFit.contain),
-                            if (_isProcessing)
-                              Container(
-                                color: Colors.black.withValues(alpha: 0.65),
-                                child: const Center(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      CircularProgressIndicator(color: AppTheme.neonCyan),
-                                      SizedBox(height: 12),
-                                      Text(
-                                        'Removing Background...',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          child: Column(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: AppTheme.bgCardDark,
+                      border: Border.all(color: Colors.white12),
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        CustomPaint(painter: _CheckerboardPainter()),
+                        if (_processedFile != null)
+                          Image.file(_processedFile!, fit: BoxFit.contain)
+                        else
+                          Image.file(widget.initialImage, fit: BoxFit.contain),
+                        if (_isProcessing)
+                          Container(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            child: const Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  CircularProgressIndicator(color: AppTheme.neonCyan),
+                                  SizedBox(height: 12),
+                                  Text(
+                                    'AI Removing Background...',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
-                          ],
-                        ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Replace Background Backdrop',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppTheme.bgCardElevated,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      activeColorObj['label'] as String,
+                      style: const TextStyle(
+                        color: AppTheme.neonPink,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 18),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
 
+              SizedBox(
+                height: 46,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _bgColors.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final item = _bgColors[index];
+                    final int colVal = item['color'] as int;
+                    final bool isSelected = colVal == _selectedBgColor;
+                    return GestureDetector(
+                      onTap: () {
+                        setState(() => _selectedBgColor = colVal);
+                        _runCutout();
+                      },
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colVal == 0x00000000 ? AppTheme.bgCardElevated : Color(colVal),
+                          border: Border.all(
+                            color: isSelected ? AppTheme.neonPink : Colors.white24,
+                            width: isSelected ? 3 : 1.5,
+                          ),
+                        ),
+                        child: colVal == 0x00000000
+                            ? const Icon(Icons.grid_on_rounded, color: Colors.white70, size: 20)
+                            : null,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppTheme.bgCardDark,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.borderSubtle),
+                ),
+                child: Column(
+                  children: [
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
-                          'Replace Background Backdrop',
-                          style: TextStyle(
-                            color: AppTheme.textPrimary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          'Cutout Edge Precision',
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppTheme.bgCardElevated,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            activeColorName,
-                            style: const TextStyle(
-                              color: AppTheme.neonPink,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                        Text(
+                          '${(_precision * 100).round()}%',
+                          style: const TextStyle(color: AppTheme.neonCyan, fontWeight: FontWeight.w800),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      height: 54,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _bgOptions.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 11),
-                        itemBuilder: (context, index) {
-                          final opt = _bgOptions[index];
-                          final colorVal = opt['color'] as int;
-                          final isSelected = _selectedBgColor == colorVal;
-                          return GestureDetector(
-                            onTap: () {
-                              setState(() => _selectedBgColor = colorVal);
-                              _processBgCutout();
-                            },
-                            child: Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: opt['display'] as Color,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: isSelected ? AppTheme.neonPink : AppTheme.borderSubtle,
-                                  width: isSelected ? 3.2 : 1.5,
-                                ),
-                                boxShadow: isSelected
-                                    ? [
-                                        BoxShadow(
-                                          color: AppTheme.neonPink.withValues(alpha: 0.45),
-                                          blurRadius: 10,
-                                        ),
-                                      ]
-                                    : [],
-                              ),
-                              child: colorVal == 0x00000000
-                                  ? const Icon(Icons.grid_on_rounded, color: Colors.white70, size: 20)
-                                  : isSelected
-                                      ? Icon(
-                                          Icons.check_rounded,
-                                          color: colorVal == 0xFFFFFFFF ||
-                                                  colorVal == 0xFFFACC15 ||
-                                                  colorVal == 0xFFFEF3C7
-                                              ? Colors.black
-                                              : Colors.white,
-                                          size: 20,
-                                        )
-                                      : null,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppTheme.bgCardDark,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: AppTheme.borderSubtle),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Cutout Edge Precision',
-                                style: TextStyle(
-                                  color: AppTheme.textPrimary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                '${(_edgeSensitivity * 100).round()}%',
-                                style: const TextStyle(
-                                  color: AppTheme.neonCyan,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                          Slider(
-                            value: _edgeSensitivity,
-                            min: 0.2,
-                            max: 1.0,
-                            activeColor: AppTheme.neonCyan,
-                            inactiveColor: AppTheme.borderSubtle,
-                            onChanged: (v) => setState(() => _edgeSensitivity = v),
-                            onChangeEnd: (_) => _processBgCutout(),
-                          ),
-                        ],
-                      ),
+                    Slider(
+                      value: _precision,
+                      min: 0.1,
+                      max: 0.95,
+                      activeColor: AppTheme.neonCyan,
+                      onChanged: (v) => setState(() => _precision = v),
+                      onChangeEnd: (_) => _runCutout(),
                     ),
                   ],
                 ),
               ),
-            ),
+              const SizedBox(height: 16),
 
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: GradientButton(
-                label: _selectedBgColor == 0x00000000
-                    ? 'Export Transparent PNG'
-                    : 'Save Studio Backdrop HD',
-                icon: Icons.download_rounded,
-                colors: const [AppTheme.neonCyan, Color(0xFF3B82F6)],
-                isLoading: _isProcessing,
-                onPressed: _cutoutFile == null ? null : _saveCutout,
+              SizedBox(
+                width: double.infinity,
+                height: 54,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.neonCyan,
+                    foregroundColor: Colors.black,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  onPressed: (_isProcessing || _isSaving) ? null : _exportImage,
+                  icon: _isSaving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                        )
+                      : const Icon(Icons.download_rounded, color: Colors.black),
+                  label: Text(
+                    _isSaving ? 'Saving to Gallery...' : 'Export Transparent PNG',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.black,
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -312,16 +322,13 @@ class _CheckerboardPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const double cell = 14.0;
-    final paintLight = Paint()..color = const Color(0xFF252532);
-    final paintDark = Paint()..color = const Color(0xFF1A1A24);
+    final p1 = Paint()..color = const Color(0xFF181822);
+    final p2 = Paint()..color = const Color(0xFF222230);
 
     for (double y = 0; y < size.height; y += cell) {
       for (double x = 0; x < size.width; x += cell) {
-        final isEven = ((x / cell).floor() + (y / cell).floor()) % 2 == 0;
-        canvas.drawRect(
-          Rect.fromLTWH(x, y, cell, cell),
-          isEven ? paintLight : paintDark,
-        );
+        final bool alt = ((x ~/ cell) + (y ~/ cell)) % 2 == 0;
+        canvas.drawRect(Rect.fromLTWH(x, y, cell, cell), alt ? p1 : p2);
       }
     }
   }
