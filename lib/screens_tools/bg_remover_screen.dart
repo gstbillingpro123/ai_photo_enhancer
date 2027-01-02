@@ -53,10 +53,8 @@ class _BgRemoverScreenState extends State<BgRemoverScreen> {
         bgColorValue: _selectedBgColor,
       );
       if (countUsage) {
-        await appState.recordCompletedEdit(
-          imagePath: result.path,
-          toolUsed: 'BG Remove',
-        );
+        await appState.recordCompletedEdit(result.path);
+
       }
       if (!mounted) return;
       setState(() {
