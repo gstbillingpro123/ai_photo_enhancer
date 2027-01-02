@@ -1052,7 +1052,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: AppTheme.bgDark.withValues(alpha: 0.96),
+                    color: const Color(0xFF0B0B0F).withValues(alpha: 0.96),
                     border: const Border(
                       bottom: BorderSide(color: AppTheme.borderSubtle),
                     ),
